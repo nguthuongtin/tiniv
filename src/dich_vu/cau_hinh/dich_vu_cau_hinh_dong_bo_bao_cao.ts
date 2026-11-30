@@ -1,7 +1,7 @@
 'use client';
 
 import { getDoc, setDoc, onSnapshot, type Unsubscribe } from 'firebase/firestore';
-import { thamChieuBanGhi } from '../../thu_vien/firebase/client_firebase';
+import { thamChieuBanGhi, firebaseAuth } from '../../thu_vien/firebase/client_firebase';
 
 const TEN_COLLECTION = 'cau_hinh_he_thong' as const;
 const ID_DOC_DONG_BO_BAO_CAO = 'dong_bo_bao_cao_ngay';
@@ -94,10 +94,31 @@ export const capNhatCauHinhDongBoBaoCaoNgay = async (
         : { ...hienTai.can_bao_cao_theo_nhan_su },
     ngay_cap_nhat: new Date().toISOString()
   };
-  const ref = thamChieuBanGhi(TEN_COLLECTION, ID_DOC_DONG_BO_BAO_CAO);
-  await setDoc(ref, moi, { merge: true });
-  cacheTamCauHinh = moi;
-  return moi;
+
+  try {
+    const token = await firebaseAuth.currentUser?.getIdToken().catch(() => null);
+    const res = await fetch('/api/quan-tri/dong-bo-bao-cao', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(moi)
+    });
+    const kq = await res.json().catch(() => null);
+    if (!res.ok || !kq?.ok || !kq?.cau_hinh) {
+      throw new Error(kq?.error || 'API lưu cấu hình thất bại');
+    }
+    const ch = chuanHoaCauHinh(kq.cau_hinh);
+    cacheTamCauHinh = ch;
+    return ch;
+  } catch (apiErr) {
+    console.warn('[capNhatCauHinhDongBoBaoCaoNgay] Fallback client Firestore:', apiErr);
+    const ref = thamChieuBanGhi(TEN_COLLECTION, ID_DOC_DONG_BO_BAO_CAO);
+    await setDoc(ref, moi, { merge: true });
+    cacheTamCauHinh = moi;
+    return moi;
+  }
 };
 
 export const kiemTraNhanSuCanBaoCao = (
