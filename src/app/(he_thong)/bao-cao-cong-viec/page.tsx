@@ -227,6 +227,10 @@ export default function TrangBaoCaoCongViec() {
 
   const dsBaoCaoHopLe = useMemo(() => {
     return danhSach.filter((b) => {
+      // Bản nháp tạm lưu chỉ hiển thị cho chính người tạo; chỉ báo cáo đã gửi mới hiển thị chung
+      if (b.trang_thai === 'tam_luu' && b.nhan_vien_id !== nguoiDungHienTai?.id) {
+        return false;
+      }
       const ns = dsNhanSu.find((x) => x.id === b.nhan_vien_id);
       // Kiểm tra quyền xem
       if (!duocXemBaoCaoCuaNhanVien(nguoiDungHienTai, ns ? { id: ns.id, phong_ban_id: ns.phong_ban_id } : { id: b.nhan_vien_id }, dsVaiTro)) {
@@ -947,15 +951,10 @@ export default function TrangBaoCaoCongViec() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-1 lg:grid-cols-2">
-                  {/* Cột 1: Danh sách ĐÃ GHI NHẬN (Đã gửi + Tạm lưu) */}
+                  {/* Cột 1: Danh sách ĐÃ BÁO CÁO (chỉ gồm báo cáo đã bấm gửi) */}
                   <div className="bg-white rounded-[26px] sm:rounded-2xl border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden">
                     <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 text-xs font-extrabold text-emerald-800 bg-white">
                       <span>ĐÃ BÁO CÁO ({thongKeNgayTongHop.daNop.length})</span>
-                      {thongKeNgayTongHop.tamLuu.length > 0 && (
-                        <span className="text-[11px] font-semibold text-amber-700">
-                          {thongKeNgayTongHop.tamLuu.length} tạm lưu
-                        </span>
-                      )}
                     </div>
                     {thongKeNgayTongHop.daNop.length === 0 ? (
                       <div className="p-8 text-center text-xs text-muted-foreground">
@@ -1635,7 +1634,7 @@ export default function TrangBaoCaoCongViec() {
                             <td className="p-3.5 text-muted-foreground">{pb}</td>
                             {ngayTrongTuan.map((d, i) => {
                               const dateStr = formatYYYYMMDD(d);
-                              const bccv = danhSach.find((b) => b.nhan_vien_id === ns.id && b.ngay_bao_cao === dateStr);
+                              const bccv = dsBaoCaoHopLe.find((b) => b.nhan_vien_id === ns.id && b.ngay_bao_cao === dateStr);
                               if (bccv && bccv.trang_thai !== 'tam_luu') soNgayDaNop++;
 
                               return (
