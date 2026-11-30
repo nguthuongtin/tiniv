@@ -311,8 +311,29 @@ export const taoBaoCaoCongViecMoi = async (
     ngay_cap_nhat: now,
     trang_thai_du_lieu: dto.trang_thai_du_lieu ?? 'hoat_dong'
   };
-  const thamChieu = await addDoc(thamChieuCollection(TEN_COLLECTION), duLieuRaw as any);
-  const moi = chuyenDoiDocThanhDoiTuong(thamChieu.id, duLieuRaw);
+
+  let moi: BaoCaoCongViec;
+  try {
+    const token = await firebaseAuth.currentUser?.getIdToken().catch(() => null);
+    const res = await fetch('/api/bao-cao-cong-viec', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify(duLieuRaw)
+    });
+    const kq = await res.json().catch(() => null);
+    if (!res.ok || !kq?.ok || !kq?.item) {
+      throw new Error(kq?.error || 'API tạo báo cáo thất bại');
+    }
+    moi = chuyenDoiDocThanhDoiTuong(kq.item.id, kq.item);
+  } catch (apiErr) {
+    console.warn('[taoBaoCaoCongViecMoi] Fallback client Firestore:', apiErr);
+    const thamChieu = await addDoc(thamChieuCollection(TEN_COLLECTION), duLieuRaw as any);
+    moi = chuyenDoiDocThanhDoiTuong(thamChieu.id, duLieuRaw);
+  }
+
   await ghiNhatKyHoatDong(
     idNguoiThucHien,
     'bao_cao_cong_viec',
@@ -373,7 +394,28 @@ export const capNhatBaoCaoCongViec = async (
     ngay_cap_nhat: now,
     trang_thai_du_lieu: dto.trang_thai_du_lieu ?? hienTai.trang_thai_du_lieu
   };
-  await setDoc(thamChieuBanGhi(TEN_COLLECTION, id), duLieuMoi as any, { merge: true });
+  let capNhatXong: BaoCaoCongViec;
+  try {
+    const token = await firebaseAuth.currentUser?.getIdToken().catch(() => null);
+    const res = await fetch('/api/bao-cao-cong-viec', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ id, ...duLieuMoi })
+    });
+    const kq = await res.json().catch(() => null);
+    if (!res.ok || !kq?.ok || !kq?.item) {
+      throw new Error(kq?.error || 'API cập nhật báo cáo thất bại');
+    }
+    capNhatXong = chuyenDoiDocThanhDoiTuong(kq.item.id, kq.item);
+  } catch (apiErr) {
+    console.warn('[capNhatBaoCaoCongViec] Fallback client Firestore:', apiErr);
+    await setDoc(thamChieuBanGhi(TEN_COLLECTION, id), duLieuMoi as any, { merge: true });
+    capNhatXong = chuyenDoiDocThanhDoiTuong(id, duLieuMoi);
+  }
+
   await ghiNhatKyHoatDong(
     idNguoiThucHien,
     'bao_cao_cong_viec',
@@ -381,7 +423,7 @@ export const capNhatBaoCaoCongViec = async (
     id,
     `Cập nhật báo cáo công việc ngày ${duLieuMoi.ngay_bao_cao} (${dsMoiChuanHoa.length} dòng)`
   );
-  return chuyenDoiDocThanhDoiTuong(id, duLieuMoi);
+  return capNhatXong;
 };
 
 export const xoaMemBaoCaoCongViec = async (
