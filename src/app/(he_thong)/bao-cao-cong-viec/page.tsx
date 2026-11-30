@@ -56,6 +56,11 @@ import {
 import type { HoSoDuAn } from '../../../thu_vien/types/du_an';
 import { dongBoBaoCaoNgaySangKeHoachTuan } from '../../../dich_vu/ke_hoach/dich_vu_dong_bo_tac_nghiep';
 import FormBaoCaoCongViecDrawer from '../../../thanh_phan/bao_cao_cong_viec/form_bao_cao_cong_viec_drawer';
+import {
+  layCauHinhDongBoBaoCaoNgay,
+  kiemTraNhanSuCanBaoCao,
+  type CauHinhDongBoBaoCaoNgay
+} from '../../../dich_vu/cau_hinh/dich_vu_cau_hinh_dong_bo_bao_cao';
 import { DinhDangNoiDungCongViec, phanTichNoiDungBaoCao } from '../../../thu_vien/utils/dinh_dang_bao_cao';
 import { Nut, Rong, Bo_Cuc_Trang, ToLichNgay, ThanhSoLieu } from '../../../thanh_phan/ui';
 
@@ -109,6 +114,12 @@ export default function TrangBaoCaoCongViec() {
   const [dsNhanSu, setDsNhanSu] = useState<NhanSu[]>([]);
   const [dsPhongBan, setDsPhongBan] = useState<PhongBan[]>([]);
   const [dsVaiTro, setDsVaiTro] = useState<VaiTro[]>([]);
+  const [cauHinhBaoCao, setCauHinhBaoCao] = useState<CauHinhDongBoBaoCaoNgay>({
+    mac_dinh_bat: true,
+    theo_nhan_su: {},
+    mac_dinh_can_bao_cao: true,
+    can_bao_cao_theo_nhan_su: {}
+  });
 
   // Quyền hạn & Chế độ xem
   const [cheDoXem, setCheDoXem] = useState<'bang_tong_hop' | 'lich' | 'danh_sach' | 'ma_tran_tuan'>('bang_tong_hop');
@@ -159,18 +170,20 @@ export default function TrangBaoCaoCongViec() {
   const taiLai = useCallback(async () => {
     setDangTai(true);
     try {
-      const [kqBccv, kqDa, kqNs, kqPb, kqVt] = await Promise.all([
+      const [kqBccv, kqDa, kqNs, kqPb, kqVt, chBaoCao] = await Promise.all([
         danhSachBaoCaoCongViec({ trang_thai_du_lieu: 'hoat_dong' }),
         import('../../../dich_vu/ho_so_du_an/dich_vu_ho_so_du_an').then((m) => m.danhSachHoSoDuAn({ trang_thai: 'hoat_dong' })),
         import('../../../dich_vu/nhan_su/dich_vu_nhan_su').then((m) => m.danhSachNhanSu({ trang_thai_du_lieu: 'hoat_dong' })),
         danhSachPhongBan(),
-        danhSachVaiTro()
+        danhSachVaiTro(),
+        layCauHinhDongBoBaoCaoNgay(true)
       ]);
       setDanhSach(kqBccv.mang);
       setDsDuAn(kqDa.mang);
       setDsNhanSu(kqNs.mang);
       setDsPhongBan(kqPb.mang);
       setDsVaiTro(kqVt.mang);
+      setCauHinhBaoCao(chBaoCao);
     } catch (e) {
       themToast('loi', 'Tải danh sách báo cáo công việc thất bại: ' + (e as Error).message);
     } finally {
@@ -491,7 +504,7 @@ export default function TrangBaoCaoCongViec() {
 
     const nhanSuTrongPhamVi = dsNhanSuDuocXem.filter((ns) => {
       if (phongBanFilter !== 'tat_ca' && ns.phong_ban_id !== phongBanFilter) return false;
-      return true;
+      return kiemTraNhanSuCanBaoCao(ns.id, cauHinhBaoCao);
     });
 
     const daGui: NhanSu[] = [];
@@ -518,7 +531,7 @@ export default function TrangBaoCaoCongViec() {
       chuaNop,
       dsBaoCao: dsBaoCaoTrongNgay
     };
-  }, [dsBaoCaoHopLe, ngayChonTongHop, dsNhanSuDuocXem, phongBanFilter]);
+  }, [dsBaoCaoHopLe, ngayChonTongHop, dsNhanSuDuocXem, phongBanFilter, cauHinhBaoCao]);
 
   const chonTenDuAn = (id: string | null | undefined): string => {
     if (!id) return '';
@@ -1620,7 +1633,11 @@ export default function TrangBaoCaoCongViec() {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {dsNhanSuDuocXem
-                      .filter((ns) => phongBanFilter === 'tat_ca' || ns.phong_ban_id === phongBanFilter)
+                      .filter(
+                        (ns) =>
+                          (phongBanFilter === 'tat_ca' || ns.phong_ban_id === phongBanFilter) &&
+                          kiemTraNhanSuCanBaoCao(ns.id, cauHinhBaoCao)
+                      )
                       .map((ns) => {
                         const pb = dsPhongBan.find((x) => x.id === ns.phong_ban_id)?.ten_phong_ban || 'Chưa phân';
                         let soNgayDaNop = 0;

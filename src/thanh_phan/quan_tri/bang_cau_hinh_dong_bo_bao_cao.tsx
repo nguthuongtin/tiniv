@@ -25,7 +25,9 @@ export default function BangCauHinhDongBoBaoCao({
   const [dangLuu, setDangLuu] = useState<string | null>(null);
   const [cauHinh, setCauHinh] = useState<CauHinhDongBoBaoCaoNgay>({
     mac_dinh_bat: true,
-    theo_nhan_su: {}
+    theo_nhan_su: {},
+    mac_dinh_can_bao_cao: true,
+    can_bao_cao_theo_nhan_su: {}
   });
   const [tuKhoa, setTuKhoa] = useState('');
   const [phongBanId, setPhongBanId] = useState('tat_ca');
@@ -77,8 +79,21 @@ export default function BangCauHinhDongBoBaoCao({
     return cauHinh.mac_dinh_bat;
   };
 
+  const layTrangThaiCanBaoCao = (id: string): boolean => {
+    if (Object.prototype.hasOwnProperty.call(cauHinh.can_bao_cao_theo_nhan_su, id)) {
+      return cauHinh.can_bao_cao_theo_nhan_su[id];
+    }
+    return cauHinh.mac_dinh_can_bao_cao;
+  };
+
   const soNhanSuDangBat = useMemo(
     () => dsNhanSuHoatDong.filter((ns) => layTrangThaiNhanSu(ns.id)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dsNhanSuHoatDong, cauHinh]
+  );
+
+  const soNhanSuCanBaoCao = useMemo(
+    () => dsNhanSuHoatDong.filter((ns) => layTrangThaiCanBaoCao(ns.id)).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dsNhanSuHoatDong, cauHinh]
   );
@@ -107,6 +122,24 @@ export default function BangCauHinhDongBoBaoCao({
       });
       setCauHinh(moi);
       onThongBao('thanh_cong', `Đã ${bat ? 'bật' : 'tắt'} tự động lấy lịch vào báo cáo ngày cho ${ns.ho_va_ten}.`);
+    } catch (e) {
+      onThongBao('loi', 'Cập nhật thất bại: ' + (e as Error).message);
+    } finally {
+      setDangLuu(null);
+    }
+  };
+
+  const doiTrangThaiCanBaoCao = async (ns: NhanSu, bat: boolean) => {
+    setDangLuu(`bc_${ns.id}`);
+    try {
+      const moi = await capNhatCauHinhDongBoBaoCaoNgay({
+        can_bao_cao_theo_nhan_su: {
+          ...cauHinh.can_bao_cao_theo_nhan_su,
+          [ns.id]: bat
+        }
+      });
+      setCauHinh(moi);
+      onThongBao('thanh_cong', `Đã ${bat ? 'bật' : 'tắt'} yêu cầu báo cáo ngày cho ${ns.ho_va_ten}.`);
     } catch (e) {
       onThongBao('loi', 'Cập nhật thất bại: ' + (e as Error).message);
     } finally {
@@ -151,10 +184,10 @@ export default function BangCauHinhDongBoBaoCao({
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Tự động chuyển kết quả lịch làm việc vào báo cáo ngày
+              Cấu hình báo cáo ngày &amp; đồng bộ lịch làm việc
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Đang bật {soNhanSuDangBat}/{dsNhanSuHoatDong.length} nhân sự
+              Cần báo cáo: {soNhanSuCanBaoCao}/{dsNhanSuHoatDong.length} • Tự động lấy lịch: {soNhanSuDangBat}/{dsNhanSuHoatDong.length}
             </p>
           </div>
         </div>
@@ -239,20 +272,22 @@ export default function BangCauHinhDongBoBaoCao({
               <th className="py-3 px-4">Nhân sự</th>
               <th className="py-3 px-4">Phòng ban</th>
               <th className="py-3 px-4">Chức vụ</th>
-              <th className="py-3 px-4 text-right w-40">Tự động đồng bộ</th>
+              <th className="py-3 px-4 text-center w-36">Cần báo cáo</th>
+              <th className="py-3 px-4 text-right w-40">Tự động lấy lịch</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-xs">
             {dsLoc.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-10 text-center text-slate-400">
+                <td colSpan={6} className="py-10 text-center text-slate-400">
                   Không có nhân sự phù hợp.
                 </td>
               </tr>
             ) : (
               dsLoc.map((ns, idx) => {
                 const dangBat = layTrangThaiNhanSu(ns.id);
-                const dangXuLy = dangLuu === ns.id || dangLuu === 'hang_loat';
+                const canBaoCao = layTrangThaiCanBaoCao(ns.id);
+                const dangXuLy = dangLuu === ns.id || dangLuu === `bc_${ns.id}` || dangLuu === 'hang_loat';
                 return (
                   <tr key={ns.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3 px-4 text-center text-slate-400 font-medium">{idx + 1}</td>
@@ -264,6 +299,27 @@ export default function BangCauHinhDongBoBaoCao({
                       {ns.phong_ban_id ? mapPhongBan.get(ns.phong_ban_id) || '—' : '—'}
                     </td>
                     <td className="py-3 px-4 text-slate-600">{ns.chuc_vu || '—'}</td>
+                    <td className="py-3 px-4 text-center">
+                      <div className="inline-flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={dangXuLy}
+                          onClick={() => void doiTrangThaiCanBaoCao(ns, !canBaoCao)}
+                          className={cn(
+                            'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
+                            canBaoCao ? 'bg-emerald-600' : 'bg-slate-300'
+                          )}
+                          aria-label={`Bật/tắt cần báo cáo cho ${ns.ho_va_ten}`}
+                        >
+                          <span
+                            className={cn(
+                              'pointer-events-none inline-block size-5 transform rounded-full bg-white shadow transition',
+                              canBaoCao ? 'translate-x-5' : 'translate-x-0'
+                            )}
+                          />
+                        </button>
+                      </div>
+                    </td>
                     <td className="py-3 px-4 text-right">
                       <div className="inline-flex items-center justify-end gap-2.5">
                         <span
@@ -310,11 +366,12 @@ export default function BangCauHinhDongBoBaoCao({
         ) : (
           dsLoc.map((ns) => {
             const dangBat = layTrangThaiNhanSu(ns.id);
-            const dangXuLy = dangLuu === ns.id || dangLuu === 'hang_loat';
+            const canBaoCao = layTrangThaiCanBaoCao(ns.id);
+            const dangXuLy = dangLuu === ns.id || dangLuu === `bc_${ns.id}` || dangLuu === 'hang_loat';
             return (
               <div
                 key={ns.id}
-                className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3"
+                className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5"
               >
                 <div className="min-w-0">
                   <div className="font-semibold text-xs text-slate-900 truncate">{ns.ho_va_ten}</div>
@@ -323,23 +380,48 @@ export default function BangCauHinhDongBoBaoCao({
                     {ns.chuc_vu ? ` • ${ns.chuc_vu}` : ''}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={dangXuLy}
-                  onClick={() => void doiTrangThaiNhanSu(ns, !dangBat)}
-                  className={cn(
-                    'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
-                    dangBat ? 'bg-emerald-600' : 'bg-slate-300'
-                  )}
-                  aria-label={`Bật/tắt tự động đồng bộ cho ${ns.ho_va_ten}`}
-                >
-                  <span
-                    className={cn(
-                      'pointer-events-none inline-block size-5 transform rounded-full bg-white shadow transition',
-                      dangBat ? 'translate-x-5' : 'translate-x-0'
-                    )}
-                  />
-                </button>
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-100 text-[11px]">
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-600 font-medium">Cần báo cáo</span>
+                    <button
+                      type="button"
+                      disabled={dangXuLy}
+                      onClick={() => void doiTrangThaiCanBaoCao(ns, !canBaoCao)}
+                      className={cn(
+                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
+                        canBaoCao ? 'bg-emerald-600' : 'bg-slate-300'
+                      )}
+                      aria-label={`Bật/tắt cần báo cáo cho ${ns.ho_va_ten}`}
+                    >
+                      <span
+                        className={cn(
+                          'pointer-events-none inline-block size-4 transform rounded-full bg-white shadow transition',
+                          canBaoCao ? 'translate-x-4' : 'translate-x-0'
+                        )}
+                      />
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-slate-600 font-medium">Tự động lấy lịch</span>
+                    <button
+                      type="button"
+                      disabled={dangXuLy}
+                      onClick={() => void doiTrangThaiNhanSu(ns, !dangBat)}
+                      className={cn(
+                        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50',
+                        dangBat ? 'bg-emerald-600' : 'bg-slate-300'
+                      )}
+                      aria-label={`Bật/tắt tự động đồng bộ cho ${ns.ho_va_ten}`}
+                    >
+                      <span
+                        className={cn(
+                          'pointer-events-none inline-block size-4 transform rounded-full bg-white shadow transition',
+                          dangBat ? 'translate-x-4' : 'translate-x-0'
+                        )}
+                      />
+                    </button>
+                  </div>
+                </div>
               </div>
             );
           })

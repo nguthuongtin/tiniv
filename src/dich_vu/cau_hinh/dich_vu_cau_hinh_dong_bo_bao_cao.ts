@@ -7,33 +7,51 @@ const TEN_COLLECTION = 'cau_hinh_he_thong' as const;
 const ID_DOC_DONG_BO_BAO_CAO = 'dong_bo_bao_cao_ngay';
 
 export interface CauHinhDongBoBaoCaoNgay {
-  /** Mặc định bật/tắt cho nhân sự chưa cấu hình riêng */
+  /** Mặc định bật/tắt tự động lấy kết quả lịch -> báo cáo ngày */
   mac_dinh_bat: boolean;
-  /** Trạng thái bật/tắt theo từng nhân sự: { [nhan_vien_id]: boolean } */
+  /** Trạng thái bật/tắt tự động lấy lịch theo từng nhân sự: { [nhan_vien_id]: boolean } */
   theo_nhan_su: Record<string, boolean>;
+  /** Mặc định bật/tắt yêu cầu báo cáo ngày cho nhân sự */
+  mac_dinh_can_bao_cao: boolean;
+  /** Trạng thái có cần báo cáo ngày hay không theo từng nhân sự: { [nhan_vien_id]: boolean } */
+  can_bao_cao_theo_nhan_su: Record<string, boolean>;
   ngay_cap_nhat?: string;
 }
 
 const CAU_HINH_MAC_DINH: CauHinhDongBoBaoCaoNgay = {
   mac_dinh_bat: true,
-  theo_nhan_su: {}
+  theo_nhan_su: {},
+  mac_dinh_can_bao_cao: true,
+  can_bao_cao_theo_nhan_su: {}
 };
 
 let cacheTamCauHinh: CauHinhDongBoBaoCaoNgay | null = null;
 
-function chuanHoaCauHinh(data: Record<string, any> | undefined | null): CauHinhDongBoBaoCaoNgay {
-  if (!data) return { ...CAU_HINH_MAC_DINH, theo_nhan_su: {} };
-  const theoNhanSu: Record<string, boolean> = {};
-  if (data.theo_nhan_su && typeof data.theo_nhan_su === 'object') {
-    for (const [k, v] of Object.entries(data.theo_nhan_su)) {
+function locMapBoolean(raw: unknown): Record<string, boolean> {
+  const kq: Record<string, boolean> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
       if (typeof v === 'boolean') {
-        theoNhanSu[k] = v;
+        kq[k] = v;
       }
     }
   }
+  return kq;
+}
+
+function chuanHoaCauHinh(data: Record<string, any> | undefined | null): CauHinhDongBoBaoCaoNgay {
+  if (!data) {
+    return {
+      ...CAU_HINH_MAC_DINH,
+      theo_nhan_su: {},
+      can_bao_cao_theo_nhan_su: {}
+    };
+  }
   return {
     mac_dinh_bat: typeof data.mac_dinh_bat === 'boolean' ? data.mac_dinh_bat : true,
-    theo_nhan_su: theoNhanSu,
+    theo_nhan_su: locMapBoolean(data.theo_nhan_su),
+    mac_dinh_can_bao_cao: typeof data.mac_dinh_can_bao_cao === 'boolean' ? data.mac_dinh_can_bao_cao : true,
+    can_bao_cao_theo_nhan_su: locMapBoolean(data.can_bao_cao_theo_nhan_su),
     ngay_cap_nhat: typeof data.ngay_cap_nhat === 'string' ? data.ngay_cap_nhat : undefined
   };
 }
@@ -46,14 +64,14 @@ export const layCauHinhDongBoBaoCaoNgay = async (
     const ref = thamChieuBanGhi(TEN_COLLECTION, ID_DOC_DONG_BO_BAO_CAO);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
-      cacheTamCauHinh = { ...CAU_HINH_MAC_DINH, theo_nhan_su: {} };
+      cacheTamCauHinh = chuanHoaCauHinh(null);
       return cacheTamCauHinh;
     }
     cacheTamCauHinh = chuanHoaCauHinh(snap.data());
     return cacheTamCauHinh;
   } catch (err) {
     console.warn('[layCauHinhDongBoBaoCaoNgay] Lỗi đọc cấu hình:', err);
-    return { ...CAU_HINH_MAC_DINH, theo_nhan_su: {} };
+    return chuanHoaCauHinh(null);
   }
 };
 
@@ -66,12 +84,31 @@ export const capNhatCauHinhDongBoBaoCaoNgay = async (
       typeof duLieu.mac_dinh_bat === 'boolean' ? duLieu.mac_dinh_bat : hienTai.mac_dinh_bat,
     theo_nhan_su:
       duLieu.theo_nhan_su !== undefined ? { ...duLieu.theo_nhan_su } : { ...hienTai.theo_nhan_su },
+    mac_dinh_can_bao_cao:
+      typeof duLieu.mac_dinh_can_bao_cao === 'boolean'
+        ? duLieu.mac_dinh_can_bao_cao
+        : hienTai.mac_dinh_can_bao_cao,
+    can_bao_cao_theo_nhan_su:
+      duLieu.can_bao_cao_theo_nhan_su !== undefined
+        ? { ...duLieu.can_bao_cao_theo_nhan_su }
+        : { ...hienTai.can_bao_cao_theo_nhan_su },
     ngay_cap_nhat: new Date().toISOString()
   };
   const ref = thamChieuBanGhi(TEN_COLLECTION, ID_DOC_DONG_BO_BAO_CAO);
   await setDoc(ref, moi, { merge: true });
   cacheTamCauHinh = moi;
   return moi;
+};
+
+export const kiemTraNhanSuCanBaoCao = (
+  nhanVienId: string | null | undefined,
+  cauHinh: CauHinhDongBoBaoCaoNgay
+): boolean => {
+  if (!nhanVienId) return true;
+  if (Object.prototype.hasOwnProperty.call(cauHinh.can_bao_cao_theo_nhan_su, nhanVienId)) {
+    return cauHinh.can_bao_cao_theo_nhan_su[nhanVienId];
+  }
+  return cauHinh.mac_dinh_can_bao_cao;
 };
 
 export const kiemTraNhanSuBatTuDongLayLichBaoCao = async (
@@ -92,12 +129,12 @@ export const langNgheCauHinhDongBoBaoCaoNgay = (
   return onSnapshot(
     ref,
     (snap) => {
-      const ch = snap.exists() ? chuanHoaCauHinh(snap.data()) : { ...CAU_HINH_MAC_DINH, theo_nhan_su: {} };
+      const ch = snap.exists() ? chuanHoaCauHinh(snap.data()) : chuanHoaCauHinh(null);
       cacheTamCauHinh = ch;
       callback(ch);
     },
     () => {
-      callback({ ...CAU_HINH_MAC_DINH, theo_nhan_su: {} });
+      callback(chuanHoaCauHinh(null));
     }
   );
 };

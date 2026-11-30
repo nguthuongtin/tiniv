@@ -127,9 +127,16 @@ export default function FormBaoCaoCongViecDrawer(props: FormBaoCaoCongViecDrawer
         const copy = [...prev].filter((d) => d.noi_dung.trim().length > 0);
         for (const dMoi of dsDongLich) {
           const coreMoi = layTieuDeCotLoi(dMoi.noi_dung);
+          const prefixMoi = coreMoi.split(':')[0].trim();
           const idxDaCo = copy.findIndex((d) => {
             const coreCu = layTieuDeCotLoi(d.noi_dung);
-            return coreCu === coreMoi || coreCu.includes(coreMoi) || coreMoi.includes(coreCu);
+            const prefixCu = coreCu.split(':')[0].trim();
+            return (
+              coreCu === coreMoi ||
+              coreCu.includes(coreMoi) ||
+              coreMoi.includes(coreCu) ||
+              (prefixMoi.length > 0 && prefixCu === prefixMoi)
+            );
           });
           if (idxDaCo >= 0) {
             copy[idxDaCo] = dMoi;
