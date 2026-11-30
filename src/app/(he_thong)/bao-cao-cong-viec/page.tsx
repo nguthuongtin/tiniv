@@ -293,7 +293,12 @@ export default function TrangBaoCaoCongViec() {
         bccvDaLuu = await capNhatBaoCaoCongViec(banGhiHienCo.id, data, nguoiDungHienTai);
         themToast('thanh_cong', data.trang_thai === 'tam_luu' ? 'Đã tạm lưu báo cáo công việc.' : 'Đã cập nhật báo cáo công việc.');
       } else {
-        bccvDaLuu = await taoBaoCaoCongViecMoi(data as TaoMoiBaoCaoCongViecDTO, nguoiDungHienTai);
+        const dtoTaoMoi: TaoMoiBaoCaoCongViecDTO = {
+          ...(data as TaoMoiBaoCaoCongViecDTO),
+          chi_nhanh_id: (data as TaoMoiBaoCaoCongViecDTO).chi_nhanh_id ?? nguoiDungHienTai?.chi_nhanh_id ?? null,
+          phong_ban_id: (data as TaoMoiBaoCaoCongViecDTO).phong_ban_id ?? nguoiDungHienTai?.phong_ban_id ?? null
+        };
+        bccvDaLuu = await taoBaoCaoCongViecMoi(dtoTaoMoi, nguoiDungHienTai);
         themToast('thanh_cong', data.trang_thai === 'tam_luu' ? 'Đã tạm lưu báo cáo công việc.' : 'Đã nộp báo cáo công việc thành công.');
       }
       if (bccvDaLuu) {

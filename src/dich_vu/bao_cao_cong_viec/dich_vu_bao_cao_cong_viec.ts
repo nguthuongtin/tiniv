@@ -221,23 +221,36 @@ export const layChiTietBaoCaoCongViec = async (id: string): Promise<BaoCaoCongVi
   return chuyenDoiDocThanhDoiTuong(snap.id, snap.data());
 };
 
+const timBaoCaoHoatDongTheoNgay = async (
+  ngayBaoCao: string,
+  nhanVienId: string,
+  loaiTruId?: string
+): Promise<string | null> => {
+  // Chỉ dùng 2 điều kiện (nhan_vien_id, ngay_bao_cao) đã có composite index trong firestore.indexes.json,
+  // lọc trang_thai_du_lieu trên client để tránh lỗi thiếu index 3 trường.
+  const snap = await getDocs(query(
+    thamChieuCollection(TEN_COLLECTION),
+    where('nhan_vien_id', '==', nhanVienId),
+    where('ngay_bao_cao', '==', ngayBaoCao),
+    limit(10)
+  ));
+  for (const d of snap.docs) {
+    if (loaiTruId && d.id === loaiTruId) continue;
+    const data = d.data();
+    if (!data?.trang_thai_du_lieu || data.trang_thai_du_lieu === 'hoat_dong') {
+      return d.id;
+    }
+  }
+  return null;
+};
+
 export const kiemTraTrungLapBaoCao = async (
   ngayBaoCao: string,
   nhanVienId: string,
   loaiTruId?: string
 ): Promise<boolean> => {
-  const snap = await getDocs(query(
-    thamChieuCollection(TEN_COLLECTION),
-    where('ngay_bao_cao', '==', ngayBaoCao),
-    where('nhan_vien_id', '==', nhanVienId),
-    where('trang_thai_du_lieu', '==', 'hoat_dong'),
-    limit(10)
-  ));
-  for (const d of snap.docs) {
-    if (loaiTruId && d.id === loaiTruId) continue;
-    return true;
-  }
-  return false;
+  const idTonTai = await timBaoCaoHoatDongTheoNgay(ngayBaoCao, nhanVienId, loaiTruId);
+  return Boolean(idTonTai);
 };
 
 export const taoBaoCaoCongViecMoi = async (
@@ -256,29 +269,18 @@ export const taoBaoCaoCongViecMoi = async (
   if (!idNhanVien) {
     throw new Error('Chưa xác định nhân viên báo cáo.');
   }
-  const biTrungLap = await kiemTraTrungLapBaoCao(dto.ngay_bao_cao, idNhanVien);
-  if (biTrungLap) {
-    // Tìm bản ghi cũ để cập nhật thay vì báo lỗi
-    const snapCu = await getDocs(query(
-      thamChieuCollection(TEN_COLLECTION),
-      where('ngay_bao_cao', '==', dto.ngay_bao_cao),
-      where('nhan_vien_id', '==', idNhanVien),
-      where('trang_thai_du_lieu', '==', 'hoat_dong'),
-      limit(1)
-    ));
-    if (!snapCu.empty) {
-      const docCu = snapCu.docs[0];
-      return await capNhatBaoCaoCongViec(
-        docCu.id,
-        {
-          ngay_bao_cao: dto.ngay_bao_cao,
-          danh_sach_chi_tiet: dsChuanHoa,
-          kho_khan: dto.kho_khan ?? null,
-          trang_thai: dto.trang_thai ?? 'da_gui'
-        },
-        nguoiThucHien
-      );
-    }
+  const idTonTai = await timBaoCaoHoatDongTheoNgay(dto.ngay_bao_cao, idNhanVien);
+  if (idTonTai) {
+    return await capNhatBaoCaoCongViec(
+      idTonTai,
+      {
+        ngay_bao_cao: dto.ngay_bao_cao,
+        danh_sach_chi_tiet: dsChuanHoa,
+        kho_khan: dto.kho_khan ?? null,
+        trang_thai: dto.trang_thai ?? 'da_gui'
+      },
+      nguoiThucHien
+    );
   }
   const now = new Date().toISOString();
 
