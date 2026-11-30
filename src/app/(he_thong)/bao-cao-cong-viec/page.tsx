@@ -348,8 +348,9 @@ export default function TrangBaoCaoCongViec() {
 
   // Xuất file CSV
   const xuLyXuatCSV = () => {
-    if (dsBaoCaoHopLe.length === 0) {
-      themToast('loi', 'Không có dữ liệu báo cáo nào để xuất!');
+    const dsDaGui = dsBaoCaoHopLe.filter((b) => b.trang_thai !== 'tam_luu');
+    if (dsDaGui.length === 0) {
+      themToast('loi', 'Không có dữ liệu báo cáo đã gửi nào để xuất!');
       return;
     }
     try {
@@ -357,7 +358,7 @@ export default function TrangBaoCaoCongViec() {
       const rows: string[] = [];
       let stt = 1;
 
-      for (const bccv of dsBaoCaoHopLe) {
+      for (const bccv of dsDaGui) {
         const ns = dsNhanSu.find((x) => x.id === bccv.nhan_vien_id);
         const dsChiTiet = layDanhSachChiTiet(bccv);
         
@@ -499,6 +500,7 @@ export default function TrangBaoCaoCongViec() {
         chuaNop.push(ns);
       } else if (bc.trang_thai === 'tam_luu') {
         tamLuu.push(ns);
+        chuaNop.push(ns);
       } else {
         daGui.push(ns);
       }
@@ -508,7 +510,7 @@ export default function TrangBaoCaoCongViec() {
       tong: nhanSuTrongPhamVi.length,
       daGui,
       tamLuu,
-      daNop: [...daGui, ...tamLuu],
+      daNop: daGui,
       chuaNop,
       dsBaoCao: dsBaoCaoTrongNgay
     };
@@ -1045,6 +1047,7 @@ export default function TrangBaoCaoCongViec() {
                       <div className="p-2.5 bg-slate-100/70 space-y-2">
                         {thongKeNgayTongHop.chuaNop.map((ns, idxNs) => {
                           const pb = dsPhongBan.find((x) => x.id === ns.phong_ban_id)?.ten_phong_ban || 'Chưa phân phòng';
+                          const dangTamLuu = thongKeNgayTongHop.tamLuu.some((x) => x.id === ns.id);
                           return (
                             <div
                               key={ns.id}
@@ -1061,8 +1064,15 @@ export default function TrangBaoCaoCongViec() {
                                   </div>
                                 </div>
                               </div>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200/70 shrink-0">
-                                Chưa nộp
+                              <span
+                                className={cn(
+                                  'px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0',
+                                  dangTamLuu
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-slate-100 text-slate-500 border-slate-200/70'
+                                )}
+                              >
+                                {dangTamLuu ? 'Tạm lưu' : 'Chưa nộp'}
                               </span>
                             </div>
                           );
@@ -1626,7 +1636,7 @@ export default function TrangBaoCaoCongViec() {
                             {ngayTrongTuan.map((d, i) => {
                               const dateStr = formatYYYYMMDD(d);
                               const bccv = danhSach.find((b) => b.nhan_vien_id === ns.id && b.ngay_bao_cao === dateStr);
-                              if (bccv) soNgayDaNop++;
+                              if (bccv && bccv.trang_thai !== 'tam_luu') soNgayDaNop++;
 
                               return (
                                 <td key={i} className="p-3 text-center">

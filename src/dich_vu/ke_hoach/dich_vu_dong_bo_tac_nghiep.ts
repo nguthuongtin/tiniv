@@ -334,7 +334,7 @@ export const ghiNhanCheckInVaoBaoCaoNgay = async (params: {
         baoCaoHomDo.id,
         {
           danh_sach_chi_tiet: dsCu,
-          trang_thai: 'da_gui'
+          trang_thai: baoCaoHomDo.trang_thai ?? 'tam_luu'
         },
         params.nguoiThucHien ?? { id: params.nhanVienId }
       );
@@ -353,7 +353,7 @@ export const ghiNhanCheckInVaoBaoCaoNgay = async (params: {
             noi_dung: dongBaoCao
           }
         ],
-        trang_thai: 'da_gui'
+        trang_thai: 'tam_luu'
       },
       params.nguoiThucHien ?? { id: params.nhanVienId }
     );
