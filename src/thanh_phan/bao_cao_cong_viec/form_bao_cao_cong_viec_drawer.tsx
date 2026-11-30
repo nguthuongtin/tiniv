@@ -19,7 +19,7 @@ import type {
 } from '../../dich_vu/bao_cao_cong_viec/dich_vu_bao_cao_cong_viec';
 import useStoreXacThuc from '../../thu_vien/zustand/store_xac_thuc';
 import { danhSachLichGapKH } from '../../dich_vu/lich_gap_kh/dich_vu_lich_gap_kh';
-import { phanTichNoiDungBaoCao, layTieuDeCotLoi } from '../../thu_vien/utils/dinh_dang_bao_cao';
+import { phanTichNoiDungBaoCao, layTieuDeCotLoi, khongLapTenKhachHangTrongTieuDe } from '../../thu_vien/utils/dinh_dang_bao_cao';
 import {
   Ban_Ve,
   Nut,
@@ -104,7 +104,7 @@ export default function FormBaoCaoCongViecDrawer(props: FormBaoCaoCongViecDrawer
       }
 
       const dsDongLich: ChiTietBaoCaoCongViec[] = lichHomNay.map((lich) => {
-        const tieuDe = (lich.tieu_de || '').trim();
+        const tieuDe = khongLapTenKhachHangTrongTieuDe(lich.tieu_de || '', lich.ten_khach_hang);
         const daXong = lich.trang_thai === 'da_hoan_thanh';
         const ketQua = (lich.ket_qua || '').trim();
         let noiDung = '';

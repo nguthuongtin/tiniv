@@ -8,6 +8,29 @@ export interface ThongTinNoiDungBaoCao {
 }
 
 /**
+ * Khử trùng lặp phần đuôi " - <Tên KH>" bị nối nhiều lần trong tiêu đề lịch làm việc
+ * (ví dụ: "Chăm sóc KH - UBND Xã A - UBND Xã A" -> "Chăm sóc KH - UBND Xã A").
+ */
+export function khongLapTenKhachHangTrongTieuDe(
+  text: string,
+  tenKhachHang?: string | null
+): string {
+  let kq = (text || '').trim();
+  if (!kq) return '';
+
+  const kh = (tenKhachHang || '').trim();
+  if (kh) {
+    const escaped = kh.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const reCuThe = new RegExp(`(?:\\s+-\\s+${escaped}){2,}(?=$|:)`, 'gi');
+    kq = kq.replace(reCuThe, ` - ${kh}`);
+  }
+
+  // Khử trùng lặp tổng quát mọi đoạn " - X - X..." ở cuối hoặc trước dấu ":"
+  kq = kq.replace(/\s+-\s+(.{3,}?)(?:\s+-\s+\1)+(?=$|:)/gi, ' - $1');
+  return kq.trim();
+}
+
+/**
  * Hàm phân tích và làm sạch nội dung công việc báo cáo ngày:
  * - Tách cờ `isChuaXong` nếu có tiền tố [CHƯA HOÀN THÀNH] hoặc emoji lịch chưa xong
  * - Loại bỏ các tiền tố rườm rà (🚗, 🏢, ⚡, [Công tác], [Văn phòng], [08:00 - 09:00], ✅ [Hoàn thành])
@@ -50,6 +73,9 @@ export function phanTichNoiDungBaoCao(noiDung?: string | null): ThongTinNoiDungB
 
   // Xóa tiền tố [Khách hàng] ở đầu nếu có
   raw = raw.replace(/^\[[^\]]+\]\s*/, '');
+
+  // Khử trùng lặp phần " - Tên KH - Tên KH..." nếu dữ liệu cũ bị lặp
+  raw = khongLapTenKhachHangTrongTieuDe(raw);
 
   return {
     isChuaXong,

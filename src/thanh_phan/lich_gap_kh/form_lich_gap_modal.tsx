@@ -275,7 +275,14 @@ export default function FormLichGapModal({
       const ll = dang_sua.loai_lich || 'cong_tac_di_chuyen';
       setLoaiLich(ll);
       setLoaiViecVP(dang_sua.loai_viec_vp || 'goi_dien');
-      setTenViecVP(ll === 'van_phong' ? (dang_sua.tieu_de || dang_sua.noi_dung || '') : '');
+      let tieuDeVPGoc = ll === 'van_phong' ? (dang_sua.tieu_de || dang_sua.noi_dung || '') : '';
+      if (ll === 'van_phong' && dang_sua.ten_khach_hang) {
+        const khEscaped = dang_sua.ten_khach_hang.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (khEscaped) {
+          tieuDeVPGoc = tieuDeVPGoc.replace(new RegExp(`(?:\\s+-\\s+${khEscaped})+$`, 'gi'), '').trim();
+        }
+      }
+      setTenViecVP(tieuDeVPGoc);
 
       const daId = dang_sua.du_an_id || '';
       setDuAnId(daId);
@@ -512,9 +519,14 @@ export default function FormLichGapModal({
 
     let tieuDeChuan = '';
     if (loaiLich === 'van_phong') {
-      const viecText = tenViecVP.trim() || noiDung.trim() || 'Công việc văn phòng';
-      const targetText = tenKHChuan && tenKHChuan !== 'Làm việc tại văn phòng' ? ` - ${tenKHChuan}` : '';
-      tieuDeChuan = `${viecText}${targetText}`;
+      let viecText = tenViecVP.trim() || noiDung.trim() || 'Công việc văn phòng';
+      if (tenKHChuan && tenKHChuan !== 'Làm việc tại văn phòng') {
+        const khEscaped = tenKHChuan.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        viecText = viecText.replace(new RegExp(`(?:\\s+-\\s+${khEscaped})+$`, 'gi'), '').trim();
+        tieuDeChuan = `${viecText} - ${tenKHChuan}`;
+      } else {
+        tieuDeChuan = viecText;
+      }
     } else {
       tieuDeChuan = `Công tác gặp ${khCuoi}`;
     }

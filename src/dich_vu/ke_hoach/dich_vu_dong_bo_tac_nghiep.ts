@@ -42,7 +42,8 @@ import { doiGiaiDoanHoSoDuAn, layChiTietHoSoDuAn } from '../ho_so_du_an/dich_vu_
 import { layChiTietKhachHang, capNhatKhachHang } from '../khach_hang/dich_vu_khach_hang';
 import { layChiTietNhanSu } from '../nhan_su/dich_vu_nhan_su';
 import type { GiaiDoanDuAn } from '../../thu_vien/types/du_an';
-import { layTieuDeCotLoi } from '../../thu_vien/utils/dinh_dang_bao_cao';
+import { layTieuDeCotLoi, khongLapTenKhachHangTrongTieuDe } from '../../thu_vien/utils/dinh_dang_bao_cao';
+import { kiemTraNhanSuBatTuDongLayLichBaoCao } from '../cau_hinh/dich_vu_cau_hinh_dong_bo_bao_cao';
 import { ghiNhatKyHoatDong, thamChieuBanGhi } from '../../thu_vien/firebase/client_firebase';
 import { setDoc } from 'firebase/firestore';
 import type { YeuCauPhoiHop } from '../../thu_vien/types/yeu_cau_phoi_hop';
@@ -272,7 +273,7 @@ export const ghiNhanCheckInVaoBaoCaoNgay = async (params: {
   nguoiThucHien?: Pick<NhanSu, 'id'> | null;
 }): Promise<boolean> => {
   try {
-    const noiDungSach = params.noiDungKetQua.trim();
+    const noiDungSach = khongLapTenKhachHangTrongTieuDe(params.noiDungKetQua, params.tenKhachHangDuAn);
     if (!noiDungSach || !params.nhanVienId || !params.ngayBaoCao) return false;
 
     // Giữ đúng nội dung công việc chuẩn, không chèn tiền tố thừa thãi
@@ -503,7 +504,7 @@ export const dongBoLichGapSangKeHoachTuanVaBaoCaoNgay = async (params: {
     // - Chỉ lấy nội dung công việc (không emoji 🚗, 🏢, không [Công tác], không khung giờ, không tên KH thừa thãi)
     // - Nếu đã bấm hoàn thành và có kết quả: chỉ ghi nội dung (không có chữ HOÀN THÀNH)
     // - Nếu chưa bấm hoàn thành: gắn tiền tố [CHƯA HOÀN THÀNH] để hiển thị chữ đỏ bên Báo cáo ngày
-    const tieuDeCongViec = (lich.tieu_de || '').trim();
+    const tieuDeCongViec = khongLapTenKhachHangTrongTieuDe(lich.tieu_de || '', lich.ten_khach_hang);
     let dongBaoCaoNgay = '';
     if (daXongLich) {
       if (ketQuaLich && ketQuaLich.toLowerCase() !== tieuDeCongViec.toLowerCase()) {
@@ -515,18 +516,21 @@ export const dongBoLichGapSangKeHoachTuanVaBaoCaoNgay = async (params: {
       dongBaoCaoNgay = `[CHƯA HOÀN THÀNH] ${tieuDeCongViec}`;
     }
 
-    // 1. Đồng bộ cho Người chủ trì (sở hữu tiến độ & kết quả)
-    await ghiNhanCheckInVaoBaoCaoNgay({
-      nhanVienId,
-      chiNhanhId: lich.chi_nhanh_id ?? nguoiThucHien?.chi_nhanh_id ?? null,
-      phongBanId: nguoiThucHien?.phong_ban_id ?? null,
-      ngayBaoCao: lich.ngay,
-      duAnId: lich.du_an_id || null,
-      tenKhachHangDuAn: '',
-      tieuDeGoc: tieuDeCongViec,
-      noiDungKetQua: dongBaoCaoNgay,
-      nguoiThucHien: nguoiThucHien ? { id: nguoiThucHien.id } : { id: nhanVienId }
-    });
+    // 1. Đồng bộ cho Người chủ trì (chỉ ghi nếu nhân sự được bật tự động lấy kết quả lịch -> báo cáo ngày)
+    const batChinh = await kiemTraNhanSuBatTuDongLayLichBaoCao(nhanVienId);
+    if (batChinh) {
+      await ghiNhanCheckInVaoBaoCaoNgay({
+        nhanVienId,
+        chiNhanhId: lich.chi_nhanh_id ?? nguoiThucHien?.chi_nhanh_id ?? null,
+        phongBanId: nguoiThucHien?.phong_ban_id ?? null,
+        ngayBaoCao: lich.ngay,
+        duAnId: lich.du_an_id || null,
+        tenKhachHangDuAn: lich.ten_khach_hang || '',
+        tieuDeGoc: tieuDeCongViec,
+        noiDungKetQua: dongBaoCaoNgay,
+        nguoiThucHien: nguoiThucHien ? { id: nguoiThucHien.id } : { id: nhanVienId }
+      });
+    }
 
     // 2. Đồng bộ cho Người hỗ trợ / Cùng tham gia (KHÔNG lặp kết quả thương mại)
     if (Array.isArray(lich.nguoi_tham_gia_ids) && lich.nguoi_tham_gia_ids.length > 0) {
@@ -543,6 +547,9 @@ export const dongBoLichGapSangKeHoachTuanVaBaoCaoNgay = async (params: {
       for (const htId of lich.nguoi_tham_gia_ids) {
         if (!htId || htId === nhanVienId) continue;
 
+        const batHoTro = await kiemTraNhanSuBatTuDongLayLichBaoCao(htId);
+        if (!batHoTro) continue;
+
         let dongBaoCaoHoTro = '';
         if (daXongLich) {
           dongBaoCaoHoTro = `[Hỗ trợ cùng ${tenNguoiChinh}] ${tieuDeCongViec} (Đã hoàn thành)`;
@@ -558,7 +565,7 @@ export const dongBoLichGapSangKeHoachTuanVaBaoCaoNgay = async (params: {
           phongBanId: null,
           ngayBaoCao: lich.ngay,
           duAnId: lich.du_an_id || null,
-          tenKhachHangDuAn: '',
+          tenKhachHangDuAn: lich.ten_khach_hang || '',
           tieuDeGoc: tieuDeGocHoTro,
           noiDungKetQua: dongBaoCaoHoTro,
           nguoiThucHien: nguoiThucHien ? { id: nguoiThucHien.id } : { id: htId }
