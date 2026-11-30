@@ -7,6 +7,7 @@ import {
   setDoc,
   query,
   where,
+  orderBy,
   limit,
   type QueryConstraint,
   type DocumentData,
@@ -22,7 +23,7 @@ import {
 } from '../../thu_vien/firebase/client_firebase';
 
 const TEN_COLLECTION = 'bao_cao_cong_viec' as const;
-const GIOI_HAN_MAC_DINH = 500;
+const GIOI_HAN_MAC_DINH = 2000;
 
 export interface DieuKienLocBaoCaoCongViec {
   tuKhoa?: string | null;
@@ -137,11 +138,16 @@ const timKiemTrongNoiDungBaoCao = (bccv: BaoCaoCongViec, tuKhoaLower: string): b
 
 const sapXepVaLocThem = (mang: BaoCaoCongViec[], loc?: DieuKienLocBaoCaoCongViec): BaoCaoCongViec[] => {
   const tuKhoaLower = loc?.tuKhoa?.trim().toLowerCase() ?? '';
+  const ttDuLieu = loc?.trang_thai_du_lieu;
   return mang.filter((bccv) => {
+    if (ttDuLieu && ttDuLieu !== 'tat_ca' && bccv.trang_thai_du_lieu !== ttDuLieu) {
+      return false;
+    }
     if (tuKhoaLower) {
       const khop = timKiemTrongNoiDungBaoCao(bccv, tuKhoaLower);
       if (!khop) return false;
     }
+    if (loc?.nhan_vien_id && bccv.nhan_vien_id !== loc.nhan_vien_id) return false;
     if (loc?.du_an_id && !kiemTraBaoCaoCoChuaDuAnId(bccv, loc.du_an_id)) {
       return false;
     }
@@ -178,31 +184,66 @@ const layNoiDungDauTien = (ds: ChiTietBaoCaoCongViec[] | null | undefined): stri
   return ds[0]?.noi_dung ?? null;
 };
 
+const taoRangBuocTruyVan = (loc?: DieuKienLocBaoCaoCongViec, coOrderBy = true): QueryConstraint[] => {
+  const ttDuLieu = loc?.trang_thai_du_lieu && loc.trang_thai_du_lieu !== 'tat_ca'
+    ? loc.trang_thai_du_lieu
+    : 'hoat_dong';
+
+  if (!coOrderBy) {
+    const rb: QueryConstraint[] = [where('trang_thai_du_lieu', '==', ttDuLieu)];
+    if (loc?.nhan_vien_id) rb.push(where('nhan_vien_id', '==', loc.nhan_vien_id));
+    if (loc?.chi_nhanh_id) rb.push(where('chi_nhanh_id', '==', loc.chi_nhanh_id));
+    if (loc?.phong_ban_id) rb.push(where('phong_ban_id', '==', loc.phong_ban_id));
+    rb.push(limit(GIOI_HAN_MAC_DINH));
+    return rb;
+  }
+
+  // Dùng đúng composite index đã khai báo trong firestore.indexes.json để luôn lấy bản ghi mới nhất
+  if (loc?.nhan_vien_id && !loc?.chi_nhanh_id && !loc?.phong_ban_id) {
+    return [
+      where('nhan_vien_id', '==', loc.nhan_vien_id),
+      orderBy('ngay_bao_cao', 'desc'),
+      limit(GIOI_HAN_MAC_DINH)
+    ];
+  }
+
+  if (!loc?.nhan_vien_id && !loc?.chi_nhanh_id && !loc?.phong_ban_id) {
+    return [
+      where('trang_thai_du_lieu', '==', ttDuLieu),
+      orderBy('ngay_bao_cao', 'desc'),
+      orderBy('ngay_cap_nhat', 'desc'),
+      limit(GIOI_HAN_MAC_DINH)
+    ];
+  }
+
+  // Trường hợp có chi_nhanh_id hoặc phong_ban_id: chỉ lọc trang_thai_du_lieu + orderBy trên server, lọc phần còn lại ở client
+  return [
+    where('trang_thai_du_lieu', '==', ttDuLieu),
+    orderBy('ngay_bao_cao', 'desc'),
+    orderBy('ngay_cap_nhat', 'desc'),
+    limit(GIOI_HAN_MAC_DINH)
+  ];
+};
+
 export const danhSachBaoCaoCongViec = async (
   loc?: DieuKienLocBaoCaoCongViec
 ): Promise<{ mang: BaoCaoCongViec[]; tong_so?: number }> => {
   try {
-    const mangRangBuoc: QueryConstraint[] = [
-      limit(GIOI_HAN_MAC_DINH)
-    ];
-    if (loc?.nhan_vien_id) {
-      mangRangBuoc.unshift(where('nhan_vien_id', '==', loc.nhan_vien_id));
+    let snap;
+    try {
+      snap = await getDocs(query(thamChieuCollection(TEN_COLLECTION), ...taoRangBuocTruyVan(loc, true)));
+    } catch (indexErr) {
+      console.warn('[dich_vu_bao_cao_cong_viec] Fallback truy vấn không orderBy:', indexErr);
+      snap = await getDocs(query(thamChieuCollection(TEN_COLLECTION), ...taoRangBuocTruyVan(loc, false)));
     }
-    if (loc?.chi_nhanh_id) {
-      mangRangBuoc.unshift(where('chi_nhanh_id', '==', loc.chi_nhanh_id));
-    }
-    if (loc?.phong_ban_id) {
-      mangRangBuoc.unshift(where('phong_ban_id', '==', loc.phong_ban_id));
-    }
-    const ttDuLieu = loc?.trang_thai_du_lieu && loc.trang_thai_du_lieu !== 'tat_ca'
-      ? loc.trang_thai_du_lieu
-      : 'hoat_dong';
-    mangRangBuoc.unshift(where('trang_thai_du_lieu', '==', ttDuLieu));
 
-    const snap = await getDocs(query(thamChieuCollection(TEN_COLLECTION), ...mangRangBuoc));
+    const locChuan: DieuKienLocBaoCaoCongViec = {
+      ...loc,
+      trang_thai_du_lieu: loc?.trang_thai_du_lieu ?? 'hoat_dong'
+    };
     const mangDaLoc = sapXepVaLocThem(
       snap.docs.map((d) => chuyenDoiDocThanhDoiTuong(d.id, d.data())),
-      loc
+      locChuan
     );
     mangDaLoc.sort((a, b) => {
       const cmpNgayBaoCao = (b.ngay_bao_cao ?? '').localeCompare(a.ngay_bao_cao ?? '');
@@ -228,12 +269,22 @@ const timBaoCaoHoatDongTheoNgay = async (
   loaiTruId?: string
 ): Promise<string | null> => {
   try {
-    // Chỉ dùng 1 điều kiện where(nhan_vien_id) để không bao giờ phụ thuộc composite index trên Firestore
-    const snap = await getDocs(query(
-      thamChieuCollection(TEN_COLLECTION),
-      where('nhan_vien_id', '==', nhanVienId),
-      limit(200)
-    ));
+    // Dùng index (nhan_vien_id ASC, ngay_bao_cao DESC) để luôn kiểm tra các báo cáo gần nhất trước
+    let snap;
+    try {
+      snap = await getDocs(query(
+        thamChieuCollection(TEN_COLLECTION),
+        where('nhan_vien_id', '==', nhanVienId),
+        orderBy('ngay_bao_cao', 'desc'),
+        limit(200)
+      ));
+    } catch {
+      snap = await getDocs(query(
+        thamChieuCollection(TEN_COLLECTION),
+        where('nhan_vien_id', '==', nhanVienId),
+        limit(200)
+      ));
+    }
     for (const d of snap.docs) {
       if (loaiTruId && d.id === loaiTruId) continue;
       const data = d.data();
@@ -272,7 +323,7 @@ export const taoBaoCaoCongViecMoi = async (
     throw new Error('Ngày báo cáo không được để trống.');
   }
   const idNguoiThucHien = nguoiThucHien?.id ?? firebaseAuth.currentUser?.uid ?? null;
-  const idNhanVien = dto.nhan_vien_id ?? firebaseAuth.currentUser?.uid ?? idNguoiThucHien;
+  const idNhanVien = dto.nhan_vien_id ?? idNguoiThucHien ?? firebaseAuth.currentUser?.uid;
   if (!idNhanVien) {
     throw new Error('Chưa xác định nhân viên báo cáo.');
   }
@@ -448,22 +499,12 @@ export const langNgheThayDoiDanhSachBaoCaoCongViec = (
   callback: (mang: BaoCaoCongViec[]) => void,
   loc?: DieuKienLocBaoCaoCongViec
 ): (() => void) => {
-  const mangRangBuoc: QueryConstraint[] = [limit(GIOI_HAN_MAC_DINH)];
-  if (loc?.nhan_vien_id) {
-    mangRangBuoc.unshift(where('nhan_vien_id', '==', loc.nhan_vien_id));
-  }
-  if (loc?.chi_nhanh_id) {
-    mangRangBuoc.unshift(where('chi_nhanh_id', '==', loc.chi_nhanh_id));
-  }
-  if (loc?.phong_ban_id) {
-    mangRangBuoc.unshift(where('phong_ban_id', '==', loc.phong_ban_id));
-  }
-  const ttDuLieu = loc?.trang_thai_du_lieu && loc.trang_thai_du_lieu !== 'tat_ca'
-    ? loc.trang_thai_du_lieu
-    : 'hoat_dong';
-  mangRangBuoc.unshift(where('trang_thai_du_lieu', '==', ttDuLieu));
+  const locChuan: DieuKienLocBaoCaoCongViec = {
+    ...loc,
+    trang_thai_du_lieu: loc?.trang_thai_du_lieu ?? 'hoat_dong'
+  };
   const unsub = onSnapshot(
-    query(thamChieuCollection(TEN_COLLECTION), ...mangRangBuoc),
+    query(thamChieuCollection(TEN_COLLECTION), ...taoRangBuocTruyVan(loc, true)),
     (snap) => {
       const mang = snap.docs.map((d) => chuyenDoiDocThanhDoiTuong(d.id, d.data()));
       mang.sort((a, b) => {
@@ -471,7 +512,7 @@ export const langNgheThayDoiDanhSachBaoCaoCongViec = (
         if (c1 !== 0) return c1;
         return b.ngay_cap_nhat.localeCompare(a.ngay_cap_nhat);
       });
-      callback(sapXepVaLocThem(mang, loc));
+      callback(sapXepVaLocThem(mang, locChuan));
     }
   );
   return unsub;

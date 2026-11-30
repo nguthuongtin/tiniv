@@ -295,6 +295,7 @@ export default function TrangBaoCaoCongViec() {
       } else {
         const dtoTaoMoi: TaoMoiBaoCaoCongViecDTO = {
           ...(data as TaoMoiBaoCaoCongViecDTO),
+          nhan_vien_id: (data as TaoMoiBaoCaoCongViecDTO).nhan_vien_id ?? nguoiDungHienTai?.id ?? null,
           chi_nhanh_id: (data as TaoMoiBaoCaoCongViecDTO).chi_nhanh_id ?? nguoiDungHienTai?.chi_nhanh_id ?? null,
           phong_ban_id: (data as TaoMoiBaoCaoCongViecDTO).phong_ban_id ?? nguoiDungHienTai?.phong_ban_id ?? null
         };
@@ -302,6 +303,12 @@ export default function TrangBaoCaoCongViec() {
         themToast('thanh_cong', data.trang_thai === 'tam_luu' ? 'Đã tạm lưu báo cáo công việc.' : 'Đã nộp báo cáo công việc thành công.');
       }
       if (bccvDaLuu) {
+        const banGhiMoi = bccvDaLuu;
+        setDanhSach((prev) => {
+          const daCo = prev.some((x) => x.id === banGhiMoi.id);
+          if (daCo) return prev.map((x) => (x.id === banGhiMoi.id ? banGhiMoi : x));
+          return [banGhiMoi, ...prev];
+        });
         void dongBoBaoCaoNgaySangKeHoachTuan({
           nhanVienId: bccvDaLuu.nhan_vien_id,
           ngayBaoCao: bccvDaLuu.ngay_bao_cao,

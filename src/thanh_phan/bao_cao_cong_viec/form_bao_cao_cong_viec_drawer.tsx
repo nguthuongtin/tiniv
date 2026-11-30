@@ -29,7 +29,13 @@ import {
   The_Chuc_Nang_Noi_Dung
 } from '../ui';
 
-const homNay = () => new Date().toISOString().split('T')[0];
+const homNay = () => {
+  const d = new Date();
+  const nam = d.getFullYear();
+  const thang = String(d.getMonth() + 1).padStart(2, '0');
+  const ngay = String(d.getDate()).padStart(2, '0');
+  return `${nam}-${thang}-${ngay}`;
+};
 
 interface FormBaoCaoCongViecDrawerProps {
   mo: boolean;

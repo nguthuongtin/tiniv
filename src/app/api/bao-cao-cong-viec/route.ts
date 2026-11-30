@@ -37,12 +37,22 @@ export async function POST(req: NextRequest) {
     const db = adminFirestore();
     const now = new Date().toISOString();
 
-    // Kiểm tra trùng ngày theo 1 trường duy nhất (không phụ thuộc composite index)
-    const snap = await db
-      .collection(TEN_COLLECTION)
-      .where('nhan_vien_id', '==', nhanVienId)
-      .limit(200)
-      .get();
+    // Dùng index (nhan_vien_id ASC, ngay_bao_cao DESC) để luôn kiểm tra các báo cáo gần nhất trước
+    let snap;
+    try {
+      snap = await db
+        .collection(TEN_COLLECTION)
+        .where('nhan_vien_id', '==', nhanVienId)
+        .orderBy('ngay_bao_cao', 'desc')
+        .limit(200)
+        .get();
+    } catch {
+      snap = await db
+        .collection(TEN_COLLECTION)
+        .where('nhan_vien_id', '==', nhanVienId)
+        .limit(200)
+        .get();
+    }
 
     const docTonTai = snap.docs.find((d) => {
       const data = d.data();
