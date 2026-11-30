@@ -202,7 +202,7 @@ export async function POST(req: NextRequest) {
             phong_ban_id: body.phong_ban_id || null,
             danh_sach_chi_tiet: [chiTietMoi],
             kho_khan: null,
-            trang_thai: 'da_gui',
+            trang_thai: 'tam_luu',
             nguoi_tao_id: body.nguoi_tao_id,
             ngay_tao: body.ngay_tao || nowISO,
             ngay_cap_nhat: nowISO,
