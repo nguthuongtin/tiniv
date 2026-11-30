@@ -17,7 +17,8 @@ import type { NhanSu } from '../../thu_vien/types/nhan_su';
 import {
   thamChieuCollection,
   thamChieuBanGhi,
-  ghiNhatKyHoatDong
+  ghiNhatKyHoatDong,
+  firebaseAuth
 } from '../../thu_vien/firebase/client_firebase';
 
 const TEN_COLLECTION = 'bao_cao_cong_viec' as const;
@@ -226,22 +227,28 @@ const timBaoCaoHoatDongTheoNgay = async (
   nhanVienId: string,
   loaiTruId?: string
 ): Promise<string | null> => {
-  // Chỉ dùng 2 điều kiện (nhan_vien_id, ngay_bao_cao) đã có composite index trong firestore.indexes.json,
-  // lọc trang_thai_du_lieu trên client để tránh lỗi thiếu index 3 trường.
-  const snap = await getDocs(query(
-    thamChieuCollection(TEN_COLLECTION),
-    where('nhan_vien_id', '==', nhanVienId),
-    where('ngay_bao_cao', '==', ngayBaoCao),
-    limit(10)
-  ));
-  for (const d of snap.docs) {
-    if (loaiTruId && d.id === loaiTruId) continue;
-    const data = d.data();
-    if (!data?.trang_thai_du_lieu || data.trang_thai_du_lieu === 'hoat_dong') {
-      return d.id;
+  try {
+    // Chỉ dùng 1 điều kiện where(nhan_vien_id) để không bao giờ phụ thuộc composite index trên Firestore
+    const snap = await getDocs(query(
+      thamChieuCollection(TEN_COLLECTION),
+      where('nhan_vien_id', '==', nhanVienId),
+      limit(200)
+    ));
+    for (const d of snap.docs) {
+      if (loaiTruId && d.id === loaiTruId) continue;
+      const data = d.data();
+      if (
+        data?.ngay_bao_cao === ngayBaoCao &&
+        (!data?.trang_thai_du_lieu || data.trang_thai_du_lieu === 'hoat_dong')
+      ) {
+        return d.id;
+      }
     }
+    return null;
+  } catch (err) {
+    console.warn('[timBaoCaoHoatDongTheoNgay] Lỗi kiểm tra trùng lặp:', err);
+    return null;
   }
-  return null;
 };
 
 export const kiemTraTrungLapBaoCao = async (
@@ -264,8 +271,8 @@ export const taoBaoCaoCongViecMoi = async (
   if (!dto.ngay_bao_cao) {
     throw new Error('Ngày báo cáo không được để trống.');
   }
-  const idNguoiThucHien = nguoiThucHien?.id ?? null;
-  const idNhanVien = dto.nhan_vien_id ?? idNguoiThucHien;
+  const idNguoiThucHien = nguoiThucHien?.id ?? firebaseAuth.currentUser?.uid ?? null;
+  const idNhanVien = dto.nhan_vien_id ?? firebaseAuth.currentUser?.uid ?? idNguoiThucHien;
   if (!idNhanVien) {
     throw new Error('Chưa xác định nhân viên báo cáo.');
   }
