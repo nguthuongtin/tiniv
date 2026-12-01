@@ -36,25 +36,58 @@ const taiBlob = (buffer: ExcelJS.Buffer, filename: string): void => {
   window.URL.revokeObjectURL(url);
 };
 
+const laNhatKyTuongTacKhachHang = (td: TienDoDuAn): boolean => {
+  if (td.loai_nhat_ky === 'noi_bo') return false;
+
+  const raw = (td.tinh_hinh_hien_tai || '').trim();
+  const rawLower = raw.toLowerCase();
+
+  // Loại bỏ các nhật ký nội bộ / hệ thống / đính kèm tài liệu / phối hợp nội bộ
+  if (
+    rawLower.startsWith('đính kèm tài liệu:') ||
+    rawLower.includes('họp nội bộ') ||
+    rawLower.includes('[yêu cầu hỗ trợ]') ||
+    rawLower.includes('[hoàn tất hỗ trợ]') ||
+    rawLower.includes('[hoàn thành hỗ trợ]') ||
+    rawLower.includes('[xử lý hỗ trợ]') ||
+    rawLower.includes('[phối hợp') ||
+    rawLower.includes('[tpkh') ||
+    rawLower.includes('[tpkd') ||
+    rawLower.includes('[giám đốc') ||
+    rawLower.includes('[gđ')
+  ) {
+    return false;
+  }
+
+  return true;
+};
+
 const layKetQuaDatDuocTuTienDo = (td: TienDoDuAn): string => {
+  if (!laNhatKyTuongTacKhachHang(td)) return '';
+
   const kqTrucTiep = (td.ket_qua_thuc_hien || '').trim();
   if (kqTrucTiep) return kqTrucTiep;
 
   let raw = (td.tinh_hinh_hien_tai || '').trim();
   if (!raw) return '';
 
-  // Làm sạch tiền tố trạng thái/lịch nếu có để giữ đúng nội dung kết quả đạt được
+  // Nếu là bản ghi đồng bộ từ lịch công tác / tác nghiệp VP: chỉ lấy phần sau "Kết quả:"
+  const matchKqLich = raw.match(/(?:—|-|\n)\s*Kết quả(?:\s*đạt\s*được)?\s*:\s*([\s\S]+)$/i);
+  if (matchKqLich && matchKqLich[1]) {
+    return matchKqLich[1].trim();
+  }
+
+  // Nếu là lịch công tác / tác nghiệp VP chưa có kết quả -> bỏ qua
+  if (/^\[(?:Lịch công tác|Tác nghiệp VP)\b/i.test(raw)) {
+    return '';
+  }
+
+  // Làm sạch tiền tố trạng thái nếu là nhật ký tương tác KH nhập trực tiếp
   raw = raw
     .replace(/^✅\s*\[Hoàn thành\]\s*/iu, '')
     .replace(/^\[(?:CHƯA HOÀN THÀNH|Chưa hoàn thành|Tiến độ)\]\s*:?\s*/iu, '')
     .replace(/^[🚗🏢⚡]\s*\[[^\]]+\]\s*(?:\[\d{2}:\d{2}\s*-\s*\d{2}:\d{2}\]\s*)?/iu, '')
     .trim();
-
-  // Nếu có dạng "Tiêu đề lịch: Kết quả đạt được" hoặc "Kết quả: ..." -> lấy phần kết quả
-  const matchKq = raw.match(/(?:^|\n)\s*Kết quả(?:\s*đạt\s*được)?\s*:\s*([\s\S]+)$/i);
-  if (matchKq && matchKq[1]) {
-    return matchKq[1].trim();
-  }
 
   return raw;
 };
