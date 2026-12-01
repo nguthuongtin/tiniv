@@ -14,16 +14,6 @@ const formatNgayVN = (dateStr?: string | null): string => {
   return dateStr;
 };
 
-const formatThangNam = (dateStr?: string | null): string => {
-  if (!dateStr) return '';
-  const clean = dateStr.slice(0, 10);
-  const parts = clean.split('-');
-  if (parts.length >= 2) {
-    return `${parts[1]}/${parts[0]}`;
-  }
-  return '';
-};
-
 const formatNgayLocal = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -239,12 +229,10 @@ export const xuatExcelBaoCaoDuAn = async ({
     22,    // 7. Sản phẩm
     20,    // 8. Sales phụ trách
     18,    // 9. Giai đoạn
-    14,    // 10. Ngày bắt đầu
-    12,    // 11. Tháng/Năm
-    20,    // 12. Doanh thu dự tính (VNĐ)
-    20,    // 13. Doanh thu thực tế (VNĐ)
-    18,    // 14. Tiền về thực tế (VNĐ)
-    26,    // 15. Ghi chú
+    20,    // 10. Doanh thu dự tính (VNĐ)
+    20,    // 11. Doanh thu thực tế (VNĐ)
+    18,    // 12. Tiền về thực tế (VNĐ)
+    26,    // 13. Ghi chú
     ...Array.from({ length: maxSoLanTuongTac }, () => 38)
   ];
   const tongSoCot = colWidths.length;
@@ -306,8 +294,6 @@ export const xuatExcelBaoCaoDuAn = async ({
     'Sản phẩm',
     'Sales phụ trách',
     'Giai đoạn',
-    'Ngày bắt đầu',
-    'Tháng/Năm',
     'Doanh thu dự tính (VNĐ)',
     'Doanh thu thực tế (VNĐ)',
     'Tiền về thực tế (VNĐ)',
@@ -325,7 +311,7 @@ export const xuatExcelBaoCaoDuAn = async ({
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: colIdx > 15 ? 'FF0F766E' : 'FF1E3A5F' }
+      fgColor: { argb: colIdx > 13 ? 'FF0F766E' : 'FF1E3A5F' }
     };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = borderHeader;
@@ -368,20 +354,20 @@ export const xuatExcelBaoCaoDuAn = async ({
   const endRow = danhSachDuAn.length > 0 ? startRow + danhSachDuAn.length - 1 : startRow;
 
   if (danhSachDuAn.length > 0) {
-    rowSummary.getCell(12).value = { formula: `SUM(L${startRow}:L${endRow})`, result: tongDtDuTinh };
-    rowSummary.getCell(13).value = { formula: `SUM(M${startRow}:M${endRow})`, result: tongDtThucTe };
-    rowSummary.getCell(14).value = { formula: `SUM(N${startRow}:N${endRow})`, result: tongTienVe };
+    rowSummary.getCell(10).value = { formula: `SUM(J${startRow}:J${endRow})`, result: tongDtDuTinh };
+    rowSummary.getCell(11).value = { formula: `SUM(K${startRow}:K${endRow})`, result: tongDtThucTe };
+    rowSummary.getCell(12).value = { formula: `SUM(L${startRow}:L${endRow})`, result: tongTienVe };
   } else {
+    rowSummary.getCell(10).value = 0;
+    rowSummary.getCell(11).value = 0;
     rowSummary.getCell(12).value = 0;
-    rowSummary.getCell(13).value = 0;
-    rowSummary.getCell(14).value = 0;
   }
+  rowSummary.getCell(10).numFmt = '#,##0';
+  rowSummary.getCell(11).numFmt = '#,##0';
   rowSummary.getCell(12).numFmt = '#,##0';
-  rowSummary.getCell(13).numFmt = '#,##0';
-  rowSummary.getCell(14).numFmt = '#,##0';
+  rowSummary.getCell(10).alignment = { vertical: 'middle', horizontal: 'right' };
+  rowSummary.getCell(11).alignment = { vertical: 'middle', horizontal: 'right' };
   rowSummary.getCell(12).alignment = { vertical: 'middle', horizontal: 'right' };
-  rowSummary.getCell(13).alignment = { vertical: 'middle', horizontal: 'right' };
-  rowSummary.getCell(14).alignment = { vertical: 'middle', horizontal: 'right' };
 
   // ==========================================
   // DÒNG 5 TRỞ ĐI: Đổ dữ liệu từng dự án
@@ -427,10 +413,6 @@ export const xuatExcelBaoCaoDuAn = async ({
       }
     }
 
-    const ngayTiepCan = hda.ngay_tao_ho_so?.slice(0, 10) || hda.ngay_tao?.slice(0, 10) || '';
-    const ngayBatDauStr = formatNgayVN(ngayTiepCan);
-    const thangNamStr = formatThangNam(ngayTiepCan);
-
     const dtDuTinhVal = Number(hda.gia_tri_du_kien || hda.gia_tri_hop_dong || 0);
     const dtThucTeVal = Number(hda.gia_tri_hop_dong || 0);
     const tienVeThucTeVal = Number(hda.tien_ve_thuc_te || 0);
@@ -449,8 +431,6 @@ export const xuatExcelBaoCaoDuAn = async ({
       sanPhamText,
       salesText,
       tinhTrangText,
-      ngayBatDauStr,
-      thangNamStr,
       dtDuTinhVal,
       dtThucTeVal,
       tienVeThucTeVal,
@@ -469,13 +449,13 @@ export const xuatExcelBaoCaoDuAn = async ({
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
       }
 
-      if ([1, 2, 5, 6, 8, 9, 10, 11].includes(colNumber)) {
+      if ([1, 2, 5, 6, 8, 9].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-      } else if ([12, 13, 14].includes(colNumber)) {
+      } else if ([10, 11, 12].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         cell.numFmt = '#,##0';
       } else {
-        cell.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
+        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
       }
 
       if (colNumber === 3 || colNumber === 4) {
