@@ -65,14 +65,6 @@ export async function POST(req: NextRequest) {
     }
 
     const db = adminFirestore();
-    const nsSnap = await db.collection('nhan_su').doc(uid).get();
-    if (!nsSnap.exists) {
-      return NextResponse.json(
-        { ok: false, error: 'Không tìm thấy hồ sơ nhân sự.' },
-        { status: 403 }
-      );
-    }
-
     const body = await req.json();
     const docRef = db.collection(TEN_COLLECTION).doc(ID_DOC);
     const snap = await docRef.get();

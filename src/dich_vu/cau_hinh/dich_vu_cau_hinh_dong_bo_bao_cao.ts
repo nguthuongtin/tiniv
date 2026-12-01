@@ -60,6 +60,18 @@ export const layCauHinhDongBoBaoCaoNgay = async (
   boQuaCache = false
 ): Promise<CauHinhDongBoBaoCaoNgay> => {
   if (cacheTamCauHinh && !boQuaCache) return cacheTamCauHinh;
+  if (boQuaCache && typeof window !== 'undefined') {
+    try {
+      const res = await fetch('/api/quan-tri/dong-bo-bao-cao', { cache: 'no-store' });
+      const kq = await res.json().catch(() => null);
+      if (res.ok && kq?.ok && kq?.cau_hinh) {
+        cacheTamCauHinh = chuanHoaCauHinh(kq.cau_hinh);
+        return cacheTamCauHinh;
+      }
+    } catch {
+      // Fallback sang client Firestore bên dưới
+    }
+  }
   try {
     const ref = thamChieuBanGhi(TEN_COLLECTION, ID_DOC_DONG_BO_BAO_CAO);
     const snap = await getDoc(ref);
@@ -95,30 +107,31 @@ export const capNhatCauHinhDongBoBaoCaoNgay = async (
     ngay_cap_nhat: new Date().toISOString()
   };
 
-  try {
-    const token = await firebaseAuth.currentUser?.getIdToken().catch(() => null);
-    const res = await fetch('/api/quan-tri/dong-bo-bao-cao', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      },
-      body: JSON.stringify(moi)
-    });
+  const token = await firebaseAuth.currentUser?.getIdToken().catch(() => null);
+  const res = await fetch('/api/quan-tri/dong-bo-bao-cao', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {})
+    },
+    body: JSON.stringify(moi)
+  }).catch(() => null);
+
+  if (res) {
     const kq = await res.json().catch(() => null);
     if (!res.ok || !kq?.ok || !kq?.cau_hinh) {
-      throw new Error(kq?.error || 'API lưu cấu hình thất bại');
+      throw new Error(kq?.error || `Lưu cấu hình thất bại (HTTP ${res.status})`);
     }
     const ch = chuanHoaCauHinh(kq.cau_hinh);
     cacheTamCauHinh = ch;
     return ch;
-  } catch (apiErr) {
-    console.warn('[capNhatCauHinhDongBoBaoCaoNgay] Fallback client Firestore:', apiErr);
-    const ref = thamChieuBanGhi(TEN_COLLECTION, ID_DOC_DONG_BO_BAO_CAO);
-    await setDoc(ref, moi, { merge: true });
-    cacheTamCauHinh = moi;
-    return moi;
   }
+
+  // Chỉ fallback client Firestore khi mất kết nối tới API route
+  const ref = thamChieuBanGhi(TEN_COLLECTION, ID_DOC_DONG_BO_BAO_CAO);
+  await setDoc(ref, moi, { merge: true });
+  cacheTamCauHinh = moi;
+  return moi;
 };
 
 export const kiemTraNhanSuCanBaoCao = (
