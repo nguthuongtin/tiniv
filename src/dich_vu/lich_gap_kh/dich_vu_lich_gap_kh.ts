@@ -24,6 +24,8 @@ import {
 } from '../../thu_vien/firebase/client_firebase';
 
 const TEN_COLLECTION = 'lich_gap_kh' as const;
+const formatNgayLocal = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const COLLECTION_FALLBACK = 'cong_viec' as const;
 const LOAI_BAN_GHI_LICH = 'lich_gap_kh' as const;
 const _idDaXoaTrongPhien = new Set<string>();
@@ -117,7 +119,7 @@ export const danhSachLichGapKH = async (
 
   // 1. Luôn đọc từ collection chính 'lich_gap_kh'
   try {
-    const tuNgayMacDinh = dieuKien?.tu_ngay || new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const tuNgayMacDinh = dieuKien?.tu_ngay || formatNgayLocal(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
     const q = query(thamChieuCollection(TEN_COLLECTION), where('ngay', '>=', tuNgayMacDinh), limit(GIOI_HAN_MAC_DINH));
     const snap = await getDocs(q);
     snap.docs.forEach((d) => {
@@ -245,7 +247,7 @@ export const langNgheLichGapKH = (
   // 2. Lắng nghe real-time qua onSnapshot trên Firestore
   let unsubFirestore = () => {};
   try {
-    const tuNgayMacDinh = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const tuNgayMacDinh = formatNgayLocal(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
     const q = query(thamChieuCollection(TEN_COLLECTION), where('ngay', '>=', tuNgayMacDinh), limit(GIOI_HAN_MAC_DINH));
     unsubFirestore = onSnapshot(
       q,

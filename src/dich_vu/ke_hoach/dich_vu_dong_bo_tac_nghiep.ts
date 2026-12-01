@@ -48,6 +48,9 @@ import { ghiNhatKyHoatDong, thamChieuBanGhi } from '../../thu_vien/firebase/clie
 import { setDoc } from 'firebase/firestore';
 import type { YeuCauPhoiHop } from '../../thu_vien/types/yeu_cau_phoi_hop';
 
+const formatNgayLocal = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 /**
  * Tính khoảng ngày (Thứ 2 -> Chủ nhật) của một tuần ISO (VD: "2026-W40")
  */
@@ -56,7 +59,7 @@ export const layKhoangNgayTuTuanISO = (
 ): { tuNgay: string; denNgay: string } => {
   const match = tuanISO.match(/^(\d{4})-W(\d{2})$/);
   if (!match) {
-    const homNay = new Date().toISOString().slice(0, 10);
+    const homNay = formatNgayLocal(new Date());
     return { tuNgay: homNay, denNgay: homNay };
   }
   const nam = Number(match[1]);
@@ -1032,7 +1035,7 @@ export const dongBoYeuCauPhoiHopSangLichVaBaoCaoNgay = async (params: {
 
     const ngayLich =
       yeuCau.han_hoan_thanh ||
-      (yeuCau.ngay_tao ? yeuCau.ngay_tao.slice(0, 10) : new Date().toISOString().slice(0, 10));
+      (yeuCau.ngay_tao ? yeuCau.ngay_tao.slice(0, 10) : formatNgayLocal(new Date()));
     const daXong = yeuCau.trang_thai === 'da_hoan_thanh';
 
     // LƯU Ý QUAN TRỌNG: Không tự động đưa yêu cầu phối hợp (KHTH) vào Lịch làm việc/công tác (lich_gap_kh).
