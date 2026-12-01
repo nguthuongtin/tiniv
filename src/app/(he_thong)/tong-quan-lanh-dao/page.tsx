@@ -198,9 +198,7 @@ export default function TrangTongQuanLanhDao() {
   const [dsKeHoachTuan, setDsKeHoachTuan] = useState<KeHoachTuan[]>([]);
   const [dsKeHoachThang, setDsKeHoachThang] = useState<KeHoachThang[]>([]);
 
-  // State bộ lọc lãnh đạo
-  const [locDiaBan, setLocDiaBan] = useState<string>('tat_ca');
-  const [locNhomSP, setLocNhomSP] = useState<string>('tat_ca');
+  // State bộ lọc ngày
   const [ngayChon, setNgayChon] = useState<string>(() =>
     new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
   );
@@ -320,61 +318,30 @@ export default function TrangTongQuanLanhDao() {
     });
   }, [dsNhanSu, dsPhongBan, phamVi]);
 
-  // Bộ lọc dự án theo Địa bàn & Dòng sản phẩm
-  const dsDuAnBoLoc = useMemo(() => {
-    return dsDuAn.filter((da) => {
-      if (locDiaBan !== 'tat_ca') {
-        const db = nhanDienDiaBan(da.ten_du_an, da.mo_ta);
-        if (db !== locDiaBan) return false;
-      }
-      if (locNhomSP !== 'tat_ca') {
-        const sp = nhanDienNhomSanPham(da.ten_du_an, da.mo_ta);
-        if (sp.key !== locNhomSP) return false;
-      }
-      return true;
-    });
-  }, [dsDuAn, locDiaBan, locNhomSP]);
+  const dsDuAnBoLoc = dsDuAn;
 
   // Thống kê số liệu kinh doanh cốt lõi
   const thongKeLanhDao = useMemo(() => {
-    const tongPipeline = dsDuAnBoLoc.reduce((sum, da) => sum + (Number(da.gia_tri_du_kien) || 0), 0);
-    const tongHopDongDaKy = dsDuAnBoLoc.reduce((sum, da) => sum + (Number(da.gia_tri_hop_dong) || 0), 0);
-    const tongTienThucVe = dsDuAnBoLoc.reduce((sum, da) => sum + (Number(da.tien_ve_thuc_te) || 0), 0);
+    const tongPipeline = dsDuAn.reduce((sum, da) => sum + (Number(da.gia_tri_du_kien) || 0), 0);
+    const tongHopDongDaKy = dsDuAn.reduce((sum, da) => sum + (Number(da.gia_tri_hop_dong) || 0), 0);
+    const tongTienThucVe = dsDuAn.reduce((sum, da) => sum + (Number(da.tien_ve_thuc_te) || 0), 0);
 
-    const duAnTiemNangCao = dsDuAnBoLoc.filter((da) => ['cao', 'rat_cao'].includes(da.muc_do_tiem_nang));
-    const duAnTiepCan = dsDuAnBoLoc.filter((da) => da.giai_doan === 'tiep_can');
-    const duAnBaoGia = dsDuAnBoLoc.filter((da) => da.giai_doan === 'bao_gia');
-    const duAnCoChuTruong = dsDuAnBoLoc.filter((da) => da.giai_doan === 'co_chu_truong');
-    const duAnKyHD = dsDuAnBoLoc.filter((da) => da.giai_doan === 'ky_hop_dong');
-    const duAnTTDot1 = dsDuAnBoLoc.filter((da) => da.giai_doan === 'tt_dot_1');
-    const duAnTrienKhai = dsDuAnBoLoc.filter((da) => da.giai_doan === 'trien_khai');
-    const duAnHoanThanh = dsDuAnBoLoc.filter((da) => da.giai_doan === 'hoan_thanh_tt_dot_2');
-    const duAnDaKyHD = dsDuAnBoLoc.filter((da) => (Number(da.gia_tri_hop_dong) || 0) > 0 || da.giai_doan === 'ky_hop_dong');
-
-    // Dự án trọng điểm quy mô lớn >= 1.5 tỷ
-    const duAnTrongDiem = [...dsDuAnBoLoc]
-      .filter((da) => (Number(da.gia_tri_du_kien) || 0) >= 1_500_000_000)
-      .sort((a, b) => (Number(b.gia_tri_du_kien) || 0) - (Number(a.gia_tri_du_kien) || 0));
-
-    // Thống kê theo từng địa bàn (An Giang, Vĩnh Long, Cần Thơ, Đồng Tháp, Khác)
-    const cacDiaBan = ['An Giang', 'Vĩnh Long', 'Cần Thơ', 'Đồng Tháp', 'Địa bàn khác'];
-    const thongKeTheoDiaBan = cacDiaBan.map((tenDb) => {
-      const danhSach = dsDuAn.filter((da) => nhanDienDiaBan(da.ten_du_an, da.mo_ta) === tenDb);
-      const giaTri = danhSach.reduce((sum, da) => sum + (Number(da.gia_tri_du_kien) || 0), 0);
-      const soTiemNang = danhSach.filter((da) => ['cao', 'rat_cao'].includes(da.muc_do_tiem_nang)).length;
-      return {
-        ten: tenDb,
-        soLuong: danhSach.length,
-        giaTri,
-        soTiemNang,
-        danhSach
-      };
-    });
-
-    // Thống kê theo 3 Dòng sản phẩm cốt lõi
-    const spDanhSoNha = dsDuAn.filter((da) => nhanDienNhomSanPham(da.ten_du_an, da.mo_ta).key === 'danh_so_nha');
-    const spDatDai = dsDuAn.filter((da) => nhanDienNhomSanPham(da.ten_du_an, da.mo_ta).key === 'csdl_dat_dai');
-    const spDiTich = dsDuAn.filter((da) => nhanDienNhomSanPham(da.ten_du_an, da.mo_ta).key === 'so_hoa_di_tich');
+    const duAnTiemNangCao = dsDuAn
+      .filter((da) => ['cao', 'rat_cao'].includes(da.muc_do_tiem_nang))
+      .sort((a, b) => {
+        const rank = (m?: string | null) => (m === 'rat_cao' ? 2 : m === 'cao' ? 1 : 0);
+        const diffRank = rank(b.muc_do_tiem_nang) - rank(a.muc_do_tiem_nang);
+        if (diffRank !== 0) return diffRank;
+        return (Number(b.gia_tri_du_kien) || 0) - (Number(a.gia_tri_du_kien) || 0);
+      });
+    const duAnTiepCan = dsDuAn.filter((da) => da.giai_doan === 'tiep_can');
+    const duAnBaoGia = dsDuAn.filter((da) => da.giai_doan === 'bao_gia');
+    const duAnCoChuTruong = dsDuAn.filter((da) => da.giai_doan === 'co_chu_truong');
+    const duAnKyHD = dsDuAn.filter((da) => da.giai_doan === 'ky_hop_dong');
+    const duAnTTDot1 = dsDuAn.filter((da) => da.giai_doan === 'tt_dot_1');
+    const duAnTrienKhai = dsDuAn.filter((da) => da.giai_doan === 'trien_khai');
+    const duAnHoanThanh = dsDuAn.filter((da) => da.giai_doan === 'hoan_thanh_tt_dot_2');
+    const duAnDaKyHD = dsDuAn.filter((da) => (Number(da.gia_tri_hop_dong) || 0) > 0 || da.giai_doan === 'ky_hop_dong');
 
     // Lịch công tác thị trường
     const [y, m, d] = ngayChon.split('-').map(Number);
@@ -393,10 +360,9 @@ export default function TrangTongQuanLanhDao() {
     const lichHomNay = lichHopLe.filter((l) => l.ngay === ngayChon);
     const lichTuanNay = lichHopLe.filter((l) => l.ngay >= dauTuanISO && l.ngay <= cuoiTuanISO);
     const lichThangNay = lichHopLe.filter((l) => l.ngay.startsWith(thangISO));
-    const lichChuaCapNhatKQ = lichHopLe.filter((l) => kiemTraLichChuaBaoCao(l));
 
     return {
-      tongDuAn: dsDuAnBoLoc.length,
+      tongDuAn: dsDuAn.length,
       tongPipeline,
       tongHopDongDaKy,
       tongTienThucVe,
@@ -409,17 +375,11 @@ export default function TrangTongQuanLanhDao() {
       duAnTrienKhai,
       duAnHoanThanh,
       duAnDaKyHD,
-      duAnTrongDiem,
-      thongKeTheoDiaBan,
-      spDanhSoNha,
-      spDatDai,
-      spDiTich,
       lichHomNay,
       lichTuanNay,
-      lichThangNay,
-      lichChuaCapNhatKQ
+      lichThangNay
     };
-  }, [dsDuAnBoLoc, dsDuAn, dsLichGap, ngayChon]);
+  }, [dsDuAn, dsLichGap, ngayChon]);
 
   // Map người phụ trách dự án
   const mapNhanSu = useMemo(() => {
@@ -499,73 +459,6 @@ export default function TrangTongQuanLanhDao() {
             </button>
           </div>
         </div>
-
-        {/* Bộ lọc Chips: Địa bàn & Dòng sản phẩm */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-3 border-t border-slate-100 flex-wrap">
-          {/* Lọc Địa bàn */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1">
-              <MapPin className="size-3 text-slate-400" />
-              <span>Địa bàn:</span>
-            </span>
-            {[
-              { key: 'tat_ca', label: 'Toàn bộ địa bàn' },
-              { key: 'An Giang', label: 'An Giang' },
-              { key: 'Vĩnh Long', label: 'Vĩnh Long' },
-              { key: 'Cần Thơ', label: 'Cần Thơ' },
-              { key: 'Đồng Tháp', label: 'Đồng Tháp' },
-              { key: 'Địa bàn khác', label: 'Địa bàn khác' }
-            ].map((chip) => {
-              const dangChon = locDiaBan === chip.key;
-              return (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => setLocDiaBan(chip.key)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer select-none',
-                    dangChon
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                  )}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Lọc Dòng sản phẩm */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1">
-              <Layers className="size-3 text-slate-400" />
-              <span>Sản phẩm:</span>
-            </span>
-            {[
-              { key: 'tat_ca', label: 'Tất cả' },
-              { key: 'danh_so_nha', label: 'Đánh số nhà' },
-              { key: 'csdl_dat_dai', label: 'CSDL Đất đai' },
-              { key: 'so_hoa_di_tich', label: 'Số hóa Di tích & 3D' }
-            ].map((chip) => {
-              const dangChon = locNhomSP === chip.key;
-              return (
-                <button
-                  key={chip.key}
-                  type="button"
-                  onClick={() => setLocNhomSP(chip.key)}
-                  className={cn(
-                    'px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer select-none',
-                    dangChon
-                      ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                  )}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
 
       {/* ========================================================================= */}
@@ -578,7 +471,6 @@ export default function TrangTongQuanLanhDao() {
             setDuAnModal({
               mo: true,
               tieuDe: `Toàn bộ đường ống dự án (${thongKeLanhDao.tongDuAn} DA)`,
-              moTaPhu: locDiaBan !== 'tat_ca' ? `Địa bàn: ${locDiaBan}` : undefined,
               danhSachDuAn: dsDuAnBoLoc
             })
           }
@@ -775,186 +667,7 @@ export default function TrangTongQuanLanhDao() {
       </div>
 
       {/* ========================================================================= */}
-      {/* 3. BẢN ĐỒ THỊ PHẦN THEO ĐỊA BÀN & 3 DÒNG SẢN PHẨM CỐT LÕI                 */}
-      {/* ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Khối 1: Phủ sóng Thị phần theo Tỉnh / Địa bàn */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="size-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                <MapPin className="size-4" />
-              </div>
-              <h2 className="text-sm font-bold text-slate-900">Phủ sóng Địa bàn (Tỉnh / Khu vực)</h2>
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">Nhấp để xem dự án</span>
-          </div>
-
-          <div className="space-y-2">
-            {thongKeLanhDao.thongKeTheoDiaBan.map((dbItem) => (
-              <div
-                key={dbItem.ten}
-                onClick={() =>
-                  setDuAnModal({
-                    mo: true,
-                    tieuDe: `Dự án tại Địa bàn: ${dbItem.ten} (${dbItem.soLuong} DA)`,
-                    danhSachDuAn: dbItem.danhSach
-                  })
-                }
-                className="p-3 rounded-xl border border-slate-100 hover:border-slate-300 hover:bg-slate-50/70 transition flex items-center justify-between gap-3 cursor-pointer select-none group"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="size-2 rounded-full bg-primary shrink-0" />
-                  <div className="truncate">
-                    <span className="font-bold text-xs text-slate-900 group-hover:text-primary transition truncate">
-                      {dbItem.ten}
-                    </span>
-                    <span className="text-[11px] text-slate-400 ml-2">
-                      ({dbItem.soLuong} xã/phường)
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200/60">
-                    {dbItem.soTiemNang} tiềm năng
-                  </span>
-                  <span className="font-mono font-bold text-xs text-slate-900 min-w-[70px] text-right">
-                    {DINH_DANG_TIEN_NGAN_GON(dbItem.giaTri)}
-                  </span>
-                  <ChevronRight className="size-3.5 text-slate-300 group-hover:text-slate-600 transition" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Khối 2: Cơ cấu 3 Dòng sản phẩm Cốt lõi */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-3.5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="size-7 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                <Layers className="size-4" />
-              </div>
-              <h2 className="text-sm font-bold text-slate-900">3 Dòng Sản phẩm & Dịch vụ Cốt lõi</h2>
-            </div>
-            <span className="text-[11px] text-slate-400 font-medium">Nhấp để xem dự án</span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2.5">
-            {/* SP 1: Đánh số nhà */}
-            <div
-              onClick={() =>
-                setDuAnModal({
-                  mo: true,
-                  tieuDe: `Dòng sản phẩm: Đánh số nhà & Bản đồ nền (${thongKeLanhDao.spDanhSoNha.length} DA)`,
-                  danhSachDuAn: thongKeLanhDao.spDanhSoNha
-                })
-              }
-              className="p-3.5 rounded-xl border border-slate-200/80 bg-white hover:border-primary/40 hover:bg-slate-50/60 transition flex items-center justify-between gap-3 cursor-pointer select-none group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="size-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                  <Home className="size-4.5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-xs text-slate-900 group-hover:text-primary transition">
-                    Đánh số nhà & Bản đồ nền
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Sản phẩm mũi nhọn cấp xã/phường • {thongKeLanhDao.spDanhSoNha.length} dự án
-                  </p>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="font-mono font-black text-xs text-slate-900">
-                  {DINH_DANG_TIEN_NGAN_GON(
-                    thongKeLanhDao.spDanhSoNha.reduce((s, d) => s + (Number(d.gia_tri_du_kien) || 0), 0)
-                  )}
-                </div>
-                <div className="text-[10.5px] text-amber-700 font-semibold">
-                  {thongKeLanhDao.spDanhSoNha.filter((d) => ['cao', 'rat_cao'].includes(d.muc_do_tiem_nang)).length} tiềm năng cao
-                </div>
-              </div>
-            </div>
-
-            {/* SP 2: CSDL Đất đai */}
-            <div
-              onClick={() =>
-                setDuAnModal({
-                  mo: true,
-                  tieuDe: `Dòng sản phẩm: CSDL Đất đai & Nhà ở (${thongKeLanhDao.spDatDai.length} DA)`,
-                  danhSachDuAn: thongKeLanhDao.spDatDai
-                })
-              }
-              className="p-3.5 rounded-xl border border-slate-200/80 bg-white hover:border-primary/40 hover:bg-slate-50/60 transition flex items-center justify-between gap-3 cursor-pointer select-none group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="size-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                  <MapIcon className="size-4.5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-xs text-slate-900 group-hover:text-primary transition">
-                    CSDL Đất đai & Nhà ở
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Gói lớn (1.5 tỷ – 5 tỷ/xã) • {thongKeLanhDao.spDatDai.length} dự án
-                  </p>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="font-mono font-black text-xs text-slate-900">
-                  {DINH_DANG_TIEN_NGAN_GON(
-                    thongKeLanhDao.spDatDai.reduce((s, d) => s + (Number(d.gia_tri_du_kien) || 0), 0)
-                  )}
-                </div>
-                <div className="text-[10.5px] text-amber-700 font-semibold">
-                  {thongKeLanhDao.spDatDai.filter((d) => ['cao', 'rat_cao'].includes(d.muc_do_tiem_nang)).length} tiềm năng cao
-                </div>
-              </div>
-            </div>
-
-            {/* SP 3: Số hóa di tích / Sa bàn 3D */}
-            <div
-              onClick={() =>
-                setDuAnModal({
-                  mo: true,
-                  tieuDe: `Dòng sản phẩm: Số hóa Di tích & Sa bàn 3D (${thongKeLanhDao.spDiTich.length} DA)`,
-                  danhSachDuAn: thongKeLanhDao.spDiTich
-                })
-              }
-              className="p-3.5 rounded-xl border border-slate-200/80 bg-white hover:border-primary/40 hover:bg-slate-50/60 transition flex items-center justify-between gap-3 cursor-pointer select-none group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="size-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
-                  <Landmark className="size-4.5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-xs text-slate-900 group-hover:text-primary transition">
-                    Số hóa Di tích & Sa bàn 3D
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Tour 360, Sa bàn 3D-4D, Nghĩa trang • {thongKeLanhDao.spDiTich.length} dự án
-                  </p>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="font-mono font-black text-xs text-slate-900">
-                  {DINH_DANG_TIEN_NGAN_GON(
-                    thongKeLanhDao.spDiTich.reduce((s, d) => s + (Number(d.gia_tri_du_kien) || 0), 0)
-                  )}
-                </div>
-                <div className="text-[10.5px] text-amber-700 font-semibold">
-                  {thongKeLanhDao.spDiTich.filter((d) => ['cao', 'rat_cao'].includes(d.muc_do_tiem_nang)).length} tiềm năng cao
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* 4. TOP DỰ ÁN TRỌNG ĐIỂM CẦN LÃNH ĐẠO HỖ TRỢ (DEAL WATCHLIST >= 1.5 TỶ)     */}
+      {/* 3. TOP DỰ ÁN TIỀM NĂNG (MỨC ĐỘ TIỀM NĂNG TỪ CAO TRỞ LÊN)                   */}
       {/* ========================================================================= */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3">
@@ -964,14 +677,11 @@ export default function TrangTongQuanLanhDao() {
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                <span>Top Dự Án Trọng Điểm Cần Lãnh Đạo Đồng Hành</span>
+                <span>Top Dự Án Tiềm Năng</span>
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">
-                  {thongKeLanhDao.duAnTrongDiem.length} gói lớn ≥ 1.5 tỷ
+                  {thongKeLanhDao.duAnTiemNangCao.length} dự án (Cao &amp; Rất cao)
                 </span>
               </h2>
-              <p className="text-xs text-slate-500">
-                Các gói thầu quy mô lớn cấp Huyện/Xã cần Ban Giám Đốc hỗ trợ ngoại giao gỡ nút thắt chủ trương & nguồn vốn.
-              </p>
             </div>
           </div>
 
@@ -980,8 +690,8 @@ export default function TrangTongQuanLanhDao() {
             onClick={() =>
               setDuAnModal({
                 mo: true,
-                tieuDe: `Toàn bộ Dự án Trọng điểm (≥ 1.5 Tỷ)`,
-                danhSachDuAn: thongKeLanhDao.duAnTrongDiem
+                tieuDe: `Top Dự Án Tiềm Năng (${thongKeLanhDao.duAnTiemNangCao.length})`,
+                danhSachDuAn: thongKeLanhDao.duAnTiemNangCao
               })
             }
             className="text-xs font-bold text-primary hover:underline cursor-pointer shrink-0 hidden sm:inline"
@@ -995,9 +705,7 @@ export default function TrangTongQuanLanhDao() {
           <table className="w-full text-left text-xs text-slate-700 border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="py-3 px-4">Dự án & Khách hàng</th>
-                <th className="py-3 px-3">Địa bàn</th>
-                <th className="py-3 px-3">Dòng sản phẩm</th>
+                <th className="py-3 px-4">Dự án &amp; Khách hàng</th>
                 <th className="py-3 px-3">Giai đoạn</th>
                 <th className="py-3 px-3">Tiềm năng</th>
                 <th className="py-3 px-3">Phụ trách</th>
@@ -1005,22 +713,20 @@ export default function TrangTongQuanLanhDao() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {thongKeLanhDao.duAnTrongDiem.slice(0, 10).map((da) => {
+              {thongKeLanhDao.duAnTiemNangCao.slice(0, 10).map((da) => {
                 const nsPhuTrach = mapNhanSu.get(da.nguoi_phu_trach_id || '');
-                const diaBan = nhanDienDiaBan(da.ten_du_an, da.mo_ta);
-                const nhomSP = nhanDienNhomSanPham(da.ten_du_an, da.mo_ta);
                 const cfgGD = NHAN_GIAI_DOAN_CHUAN[da.giai_doan] || {
                   label: da.giai_doan || 'Mới',
                   mauBadge: 'bg-slate-50 text-slate-600 border-slate-200'
                 };
                 const cfgTN = NHAN_TIEM_NANG_CHUAN[da.muc_do_tiem_nang] || {
-                  label: 'Trung bình',
-                  mauBadge: 'bg-slate-50 text-slate-600 border-slate-200'
+                  label: 'Cao',
+                  mauBadge: 'bg-amber-50 text-amber-700 border-amber-200'
                 };
 
                 return (
                   <tr key={da.id} className="hover:bg-slate-50/80 transition-colors group">
-                    <td className="py-3 px-4 font-semibold text-slate-900 max-w-[280px]">
+                    <td className="py-3 px-4 font-semibold text-slate-900 max-w-[340px]">
                       <Link
                         href={`/ho-so-du-an/${da.id}`}
                         className="hover:text-primary transition line-clamp-1 group-hover:underline block"
@@ -1028,12 +734,6 @@ export default function TrangTongQuanLanhDao() {
                       >
                         {da.ten_du_an}
                       </Link>
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap">
-                      <span className="font-medium text-slate-700">{diaBan}</span>
-                    </td>
-                    <td className="py-3 px-3 whitespace-nowrap text-slate-600">
-                      {nhomSP.label}
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       <span className={cn('px-2 py-0.5 rounded-md text-[10.5px] font-semibold border', cfgGD.mauBadge)}>
@@ -1060,26 +760,34 @@ export default function TrangTongQuanLanhDao() {
 
         {/* THẺ MOBILE THU GỌN */}
         <div className="md:hidden divide-y divide-slate-100">
-          {thongKeLanhDao.duAnTrongDiem.slice(0, 8).map((da) => (
-            <Link
-              key={da.id}
-              href={`/ho-so-du-an/${da.id}`}
-              className="p-3.5 block hover:bg-slate-50 transition space-y-1.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="font-bold text-xs text-slate-900 line-clamp-1">{da.ten_du_an}</span>
-                <span className="font-mono font-bold text-xs text-primary shrink-0">
-                  {DINH_DANG_TIEN_NGAN_GON(da.gia_tri_du_kien)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-500">
-                <span>{nhanDienDiaBan(da.ten_du_an, da.mo_ta)}</span>
-                <span className="font-medium text-slate-700">
-                  {mapNhanSu.get(da.nguoi_phu_trach_id || '')?.ho_va_ten || 'Chưa gán'}
-                </span>
-              </div>
-            </Link>
-          ))}
+          {thongKeLanhDao.duAnTiemNangCao.slice(0, 8).map((da) => {
+            const cfgTN = NHAN_TIEM_NANG_CHUAN[da.muc_do_tiem_nang] || {
+              label: 'Cao',
+              mauBadge: 'bg-amber-50 text-amber-700 border-amber-200'
+            };
+            return (
+              <Link
+                key={da.id}
+                href={`/ho-so-du-an/${da.id}`}
+                className="p-3.5 block hover:bg-slate-50 transition space-y-1.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-bold text-xs text-slate-900 line-clamp-1">{da.ten_du_an}</span>
+                  <span className="font-mono font-bold text-xs text-primary shrink-0">
+                    {DINH_DANG_TIEN_NGAN_GON(da.gia_tri_du_kien)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span className={cn('px-2 py-0.5 rounded-md text-[10px] font-semibold border', cfgTN.mauBadge)}>
+                    {cfgTN.label}
+                  </span>
+                  <span className="font-medium text-slate-700">
+                    {mapNhanSu.get(da.nguoi_phu_trach_id || '')?.ho_va_ten || 'Chưa gán'}
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </div>
 
@@ -1094,11 +802,8 @@ export default function TrangTongQuanLanhDao() {
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                Nhịp Độ Thị Trường & Đội Ngũ Kinh Doanh
+                Nhịp Độ Thị Trường &amp; Đội Ngũ Kinh Doanh
               </h2>
-              <p className="text-xs text-slate-500">
-                Theo dõi tiến độ tiếp xúc xã/phường thực tế của từng chuyên viên kinh doanh.
-              </p>
             </div>
           </div>
 
@@ -1117,25 +822,6 @@ export default function TrangTongQuanLanhDao() {
             >
               Tuần này: <strong>{thongKeLanhDao.lichTuanNay.length} cuộc gặp</strong>
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                setLichGapModal({
-                  mo: true,
-                  tieuDe: 'Lịch hẹn đã đến hạn nhưng CHƯA CẬP NHẬT KẾT QUẢ',
-                  danhSachLich: thongKeLanhDao.lichChuaCapNhatKQ
-                })
-              }
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5',
-                thongKeLanhDao.lichChuaCapNhatKQ.length > 0
-                  ? 'bg-amber-50 text-amber-800 border border-amber-300'
-                  : 'bg-slate-100 text-slate-500'
-              )}
-            >
-              <Clock className="size-3.5 text-amber-600" />
-              <span>Chưa có KQ: <strong>{thongKeLanhDao.lichChuaCapNhatKQ.length}</strong></span>
-            </button>
           </div>
         </div>
 
@@ -1147,8 +833,10 @@ export default function TrangTongQuanLanhDao() {
                 <th className="py-3 px-4">Chuyên viên</th>
                 <th className="py-3 px-3 text-center">Dự án phụ trách</th>
                 <th className="py-3 px-3 text-center">Tiềm năng cao</th>
-                <th className="py-3 px-3 text-center">Sắp ký HĐ</th>
-                <th className="py-3 px-3 text-center">Lịch chưa KQ</th>
+                <th className="py-3 px-3 text-center">1. Tiếp cận</th>
+                <th className="py-3 px-3 text-center">2. Báo giá</th>
+                <th className="py-3 px-3 text-center">3. Có chủ trương</th>
+                <th className="py-3 px-3 text-center">4. Ký HĐ</th>
                 <th className="py-3 px-4 text-right">Tổng giá trị Pipeline</th>
               </tr>
             </thead>
@@ -1156,11 +844,18 @@ export default function TrangTongQuanLanhDao() {
               {dsNhanSuHienThi.map((ns) => {
                 const duAnCuaNS = dsDuAn.filter((da) => da.nguoi_phu_trach_id === ns.id);
                 const dsTiemNangCuaNS = duAnCuaNS.filter((da) => ['cao', 'rat_cao'].includes(da.muc_do_tiem_nang));
-                const dsSapKyCuaNS = duAnCuaNS.filter((da) => ['dam_phan', 'bao_gia', 'ky_hop_dong'].includes(da.giai_doan));
-                const lichChuaKQCuaNS = thongKeLanhDao.lichChuaCapNhatKQ.filter(
-                  (l) => l.nguoi_phu_trach_id === ns.id || (l.nguoi_tham_gia_ids || []).includes(ns.id)
-                );
+                const dsTiepCanNS = duAnCuaNS.filter((da) => da.giai_doan === 'tiep_can');
+                const dsBaoGiaNS = duAnCuaNS.filter((da) => da.giai_doan === 'bao_gia');
+                const dsCoChuTruongNS = duAnCuaNS.filter((da) => da.giai_doan === 'co_chu_truong');
+                const dsKyHDNS = duAnCuaNS.filter((da) => da.giai_doan === 'ky_hop_dong');
                 const giaTriDuAn = duAnCuaNS.reduce((sum, da) => sum + (Number(da.gia_tri_du_kien) || 0), 0);
+
+                const cacBuocDuongOng = [
+                  { key: 'tiep_can', ten: '1. Tiếp cận', ds: dsTiepCanNS, cls: 'bg-blue-50 text-blue-700 hover:bg-blue-100' },
+                  { key: 'bao_gia', ten: '2. Báo giá', ds: dsBaoGiaNS, cls: 'bg-amber-50 text-amber-700 hover:bg-amber-100' },
+                  { key: 'co_chu_truong', ten: '3. Có chủ trương', ds: dsCoChuTruongNS, cls: 'bg-sky-50 text-sky-700 hover:bg-sky-100' },
+                  { key: 'ky_hop_dong', ten: '4. Ký HĐ', ds: dsKyHDNS, cls: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' }
+                ];
 
                 return (
                   <tr key={ns.id} className="hover:bg-slate-50/80 transition-colors">
@@ -1187,7 +882,7 @@ export default function TrangTongQuanLanhDao() {
                             danhSachDuAn: duAnCuaNS
                           })
                         }
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs cursor-pointer tabular-nums"
                       >
                         {duAnCuaNS.length}
                       </button>
@@ -1203,7 +898,7 @@ export default function TrangTongQuanLanhDao() {
                           })
                         }
                         className={cn(
-                          'px-2.5 py-1 rounded-lg font-bold text-xs cursor-pointer',
+                          'px-2.5 py-1 rounded-lg font-bold text-xs cursor-pointer tabular-nums',
                           dsTiemNangCuaNS.length > 0
                             ? 'bg-amber-100 text-amber-800 hover:bg-amber-200'
                             : 'bg-slate-100 text-slate-400'
@@ -1212,46 +907,26 @@ export default function TrangTongQuanLanhDao() {
                         {dsTiemNangCuaNS.length}
                       </button>
                     </td>
-                    <td className="py-3 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDuAnModal({
-                            mo: true,
-                            tieuDe: `Dự án sắp ký hợp đồng • ${ns.ho_va_ten}`,
-                            danhSachDuAn: dsSapKyCuaNS
-                          })
-                        }
-                        className={cn(
-                          'px-2.5 py-1 rounded-lg font-bold text-xs cursor-pointer',
-                          dsSapKyCuaNS.length > 0
-                            ? 'bg-purple-100 text-purple-800 hover:bg-purple-200'
-                            : 'bg-slate-100 text-slate-400'
-                        )}
-                      >
-                        {dsSapKyCuaNS.length}
-                      </button>
-                    </td>
-                    <td className="py-3 px-3 text-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setLichGapModal({
-                            mo: true,
-                            tieuDe: `Lịch hẹn chưa cập nhật KQ • ${ns.ho_va_ten}`,
-                            danhSachLich: lichChuaKQCuaNS
-                          })
-                        }
-                        className={cn(
-                          'px-2.5 py-1 rounded-lg font-bold text-xs cursor-pointer',
-                          lichChuaKQCuaNS.length > 0
-                            ? 'bg-amber-100 text-amber-800 ring-1 ring-amber-300'
-                            : 'bg-slate-100 text-slate-400'
-                        )}
-                      >
-                        {lichChuaKQCuaNS.length}
-                      </button>
-                    </td>
+                    {cacBuocDuongOng.map((buoc) => (
+                      <td key={buoc.key} className="py-3 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDuAnModal({
+                              mo: true,
+                              tieuDe: `${buoc.ten} • ${ns.ho_va_ten}`,
+                              danhSachDuAn: buoc.ds
+                            })
+                          }
+                          className={cn(
+                            'px-2.5 py-1 rounded-lg font-bold text-xs cursor-pointer tabular-nums',
+                            buoc.ds.length > 0 ? buoc.cls : 'bg-slate-100 text-slate-400'
+                          )}
+                        >
+                          {buoc.ds.length}
+                        </button>
+                      </td>
+                    ))}
                     <td className="py-3 px-4 text-right font-mono font-black text-slate-900">
                       {DINH_DANG_TIEN_NGAN_GON(giaTriDuAn)}
                     </td>
