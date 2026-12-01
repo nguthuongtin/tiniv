@@ -41,20 +41,34 @@ const laNhatKyTuongTacKhachHang = (td: TienDoDuAn): boolean => {
 
   const raw = (td.tinh_hinh_hien_tai || '').trim();
   const rawLower = raw.toLowerCase();
+  const kqLower = (td.ket_qua_thuc_hien || '').trim().toLowerCase();
 
-  // Loại bỏ các nhật ký nội bộ / hệ thống / đính kèm tài liệu / phối hợp nội bộ
+  // Loại bỏ các nhật ký nội bộ / điều phối / phê duyệt báo giá & tài liệu nội bộ
   if (
     rawLower.startsWith('đính kèm tài liệu:') ||
-    rawLower.includes('họp nội bộ') ||
+    rawLower.startsWith('gửi yêu cầu phối hợp') ||
+    rawLower.includes('[yêu cầu phối hợp]') ||
+    rawLower.includes('[khth nộp kết quả]') ||
+    rawLower.includes('[đã duyệt kết quả phối hợp]') ||
     rawLower.includes('[yêu cầu hỗ trợ]') ||
     rawLower.includes('[hoàn tất hỗ trợ]') ||
     rawLower.includes('[hoàn thành hỗ trợ]') ||
     rawLower.includes('[xử lý hỗ trợ]') ||
+    rawLower.includes('[yêu cầu chỉnh sửa') ||
+    rawLower.includes('[yêu cầu làm lại') ||
     rawLower.includes('[phối hợp') ||
     rawLower.includes('[tpkh') ||
     rawLower.includes('[tpkd') ||
     rawLower.includes('[giám đốc') ||
-    rawLower.includes('[gđ')
+    rawLower.includes('[gđ') ||
+    rawLower.includes('họp nội bộ') ||
+    kqLower.includes('tpkh đã kiểm tra') ||
+    kqLower.includes('tpkd đã duyệt') ||
+    kqLower.includes('sale đã nghiệm thu') ||
+    kqLower.includes('giám đốc đã') ||
+    kqLower.includes('chuyển tpkd phê duyệt') ||
+    kqLower.includes('chuyển sale nghiệm thu') ||
+    kqLower.includes('hoàn tất quy trình')
   ) {
     return false;
   }
