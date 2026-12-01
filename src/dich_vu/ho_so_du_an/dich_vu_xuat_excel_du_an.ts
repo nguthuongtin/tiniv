@@ -19,10 +19,13 @@ const formatThangNam = (dateStr?: string | null): string => {
   const clean = dateStr.slice(0, 10);
   const parts = clean.split('-');
   if (parts.length >= 2) {
-    return `${parts[0]}${parts[1]}`;
+    return `${parts[1]}/${parts[0]}`;
   }
   return '';
 };
+
+const formatNgayLocal = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const taiBlob = (buffer: ExcelJS.Buffer, filename: string): void => {
   const blob = new Blob([buffer], {
@@ -112,6 +115,7 @@ const tinhChieuCaoDong = (values: (string | number | null | undefined)[], widths
   values.forEach((v, i) => {
     if (v === null || v === undefined) return;
     const str = String(v);
+    if (!str) return;
     const lines = str.split('\n');
     let totalLinesInCell = 0;
     const w = widths[i] || 25;
@@ -119,7 +123,7 @@ const tinhChieuCaoDong = (values: (string | number | null | undefined)[], widths
       if (!line) {
         totalLinesInCell += 1;
       } else {
-        const wrapped = Math.ceil(line.length / Math.max(1, w - 2));
+        const wrapped = Math.ceil(line.length / Math.max(1, w - 3));
         totalLinesInCell += Math.max(1, wrapped);
       }
     }
@@ -127,7 +131,7 @@ const tinhChieuCaoDong = (values: (string | number | null | undefined)[], widths
       maxLines = totalLinesInCell;
     }
   });
-  return Math.max(28, Math.min(maxLines * 18 + 8, 220));
+  return Math.max(26, Math.min(maxLines * 16 + 10, 240));
 };
 
 export interface TuyChonXuatExcelDuAn {
@@ -140,21 +144,24 @@ export interface TuyChonXuatExcelDuAn {
   tenTep?: string;
 }
 
-// Bảng ánh xạ trạng thái sang nhãn chuẩn biểu mẫu
 const MAP_TINH_TRANG_CHUAN: Record<string, string> = {
   moi_tao: 'Tiếp cận',
   tiep_can: 'Tiếp cận',
-  khao_sat: 'Khảo sát',
-  len_giai_phap: 'Báo giá',
+  khao_sat: 'Tiếp cận',
+  len_giai_phap: 'Tiếp cận',
   bao_gia: 'Báo giá',
-  dam_phan: 'Hợp đồng',
-  ky_hop_dong: 'Hợp đồng',
-  tam_ung: 'Tạm ứng',
+  co_chu_truong: 'Có chủ trương',
+  dam_phan: 'Có chủ trương',
+  ky_hop_dong: 'Ký HĐ',
+  tt_dot_1: 'TT đợt 1',
+  tam_ung: 'TT đợt 1',
   trien_khai: 'Triển khai',
-  nghiem_thu: 'Nghiệm thu',
-  hoan_thanh: 'Hoàn thành',
-  tam_dung: 'Tạm dừng',
-  huy: 'Đã hủy'
+  nghiem_thu: 'Hoàn thành & TT đợt 2',
+  hoan_thanh: 'Hoàn thành & TT đợt 2',
+  hoan_thanh_tt_dot_2: 'Hoàn thành & TT đợt 2',
+  tam_dung: 'Tạm dừng/Hủy',
+  huy: 'Tạm dừng/Hủy',
+  tam_dung_huy: 'Tạm dừng/Hủy'
 };
 
 export const xuatExcelBaoCaoDuAn = async ({
@@ -180,7 +187,7 @@ export const xuatExcelBaoCaoDuAn = async ({
   const mapNS = new Map(dsNhanSu.map((n) => [n.id, n]));
   const mapCN = new Map((chiNhanhList || []).map((c) => [c.id, c.ten_chi_nhanh]));
 
-  // Nhóm tiến độ theo dự án và sắp xếp theo thời gian tăng dần (Lần 1 -> Lần N)
+  // Nhóm tiến độ theo dự án, sắp xếp tăng dần theo thời gian (Lần 1 -> Lần N)
   const mapTienDo = new Map<string, TienDoDuAn[]>();
   const mapKetQuaTuongTac = new Map<string, string[]>();
   for (const td of dsTienDo) {
@@ -206,39 +213,39 @@ export const xuatExcelBaoCaoDuAn = async ({
 
   const ExcelJS = (await import('exceljs')).default;
   const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet('BÁO CÁO TUẦN - THÁNG', {
+  const sheet = workbook.addWorksheet('HỒ SƠ DỰ ÁN', {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1 }
   });
 
-  // Cố định 2 dòng đầu (Row 1 hướng dẫn, Row 2 tiêu đề) đúng như file mẫu
+  // Cố định 3 dòng đầu (Row 1 tiêu đề lớn, Row 2 thông tin xuất, Row 3 header cột)
   sheet.views = [
     {
       state: 'frozen',
       xSplit: 0,
-      ySplit: 2,
-      topLeftCell: 'A3',
-      activeCell: 'A3'
+      ySplit: 3,
+      topLeftCell: 'A4',
+      activeCell: 'A4'
     }
   ];
 
-  // Độ rộng 15 cột chuẩn + các cột lịch sử tương tác (1 lần tương tác = 1 cột)
+  // Độ rộng các cột chuẩn + cột tương tác KH (mỗi lần cập nhật = 1 cột)
   const colWidths = [
     6,     // 1. STT
-    20,    // 2. Đơn vị
-    30,    // 3. Tên dự án
-    28,    // 4. Tên khách hàng
-    19,    // 5. Loại dự án
-    20,    // 6. Kênh bán hàng
-    19,    // 7. Sản phẩm
-    18,    // 8. Sales phụ trách
-    20,    // 9. Tình trạng dự án
-    16,    // 10. Ngày bắt đầu dự kiến
-    14,    // 11. Tháng/Năm
+    18,    // 2. Đơn vị
+    34,    // 3. Tên dự án
+    28,    // 4. Khách hàng
+    14,    // 5. Loại dự án
+    16,    // 6. Kênh bán hàng
+    22,    // 7. Sản phẩm
+    20,    // 8. Sales phụ trách
+    18,    // 9. Giai đoạn
+    14,    // 10. Ngày bắt đầu
+    12,    // 11. Tháng/Năm
     20,    // 12. Doanh thu dự tính (VNĐ)
     20,    // 13. Doanh thu thực tế (VNĐ)
     18,    // 14. Tiền về thực tế (VNĐ)
-    37,    // 15. Ghi chú lịch trình gốc
-    ...Array.from({ length: maxSoLanTuongTac }, () => 36)
+    26,    // 15. Ghi chú
+    ...Array.from({ length: maxSoLanTuongTac }, () => 38)
   ];
   const tongSoCot = colWidths.length;
 
@@ -247,83 +254,78 @@ export const xuatExcelBaoCaoDuAn = async ({
   });
 
   const borderThin: Partial<ExcelJS.Borders> = {
-    top: { style: 'thin', color: { argb: 'FFD4D4D8' } },
-    bottom: { style: 'thin', color: { argb: 'FFD4D4D8' } },
-    left: { style: 'thin', color: { argb: 'FFD4D4D8' } },
-    right: { style: 'thin', color: { argb: 'FFD4D4D8' } }
+    top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+    bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+    left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+    right: { style: 'thin', color: { argb: 'FFE2E8F0' } }
   };
 
   const borderHeader: Partial<ExcelJS.Borders> = {
-    top: { style: 'thin', color: { argb: 'FF7F1D1D' } },
-    bottom: { style: 'thin', color: { argb: 'FF7F1D1D' } },
-    left: { style: 'thin', color: { argb: 'FF7F1D1D' } },
-    right: { style: 'thin', color: { argb: 'FF7F1D1D' } }
+    top: { style: 'thin', color: { argb: 'FF0F2744' } },
+    bottom: { style: 'medium', color: { argb: 'FF0F2744' } },
+    left: { style: 'thin', color: { argb: 'FF334155' } },
+    right: { style: 'thin', color: { argb: 'FF334155' } }
   };
 
-  // ==========================================
-  // DÒNG 1: Dòng hướng dẫn (Màu xanh dương nhạt #A3DBFF)
-  // ==========================================
-  const rowGuidance = sheet.getRow(1);
-  rowGuidance.height = 36;
-
-  const guidanceTexts: Record<number, string> = {
-    5: 'Chọn trong list có sẵn, không tự ý thêm nếu có khác, note ở cột ghi chú (Cột  P)',
-    6: 'Chọn trong list có sẵn, không tự ý thêm nếu có khác, note ở cột ghi chú (Cột  P)',
-    7: 'Chọn trong list có sẵn, không tự ý thêm nếu có khác, note ở cột ghi chú (Cột  P)',
-    8: 'ghi rõ ai phụ trách chính, chỉ 1 người',
-    9: 'Theo mô tả bên dưới, không nhập nội dung khác',
-    10: 'Ngày bắt đầu tiếp cận khai thác KH',
-    12: 'Doanh thu dự kiến báo giá, ký kết cho KH',
-    13: 'Doanh thu trên Hợp đồng',
-    14: 'Số tiền thực tế thu về theo hợp đồng (0-100%) của tuần - tháng tiếp theo',
-    15: 'Ghi chú thêm tình trạng khác của KH'
-  };
-
-  for (let c = 1; c <= tongSoCot; c++) {
-    const cell = rowGuidance.getCell(c);
-    cell.value = c > 15 ? 'Kết quả đạt được' : (guidanceTexts[c] || null);
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FFA3DBFF' }
-    };
-    cell.font = { name: 'Times New Roman', size: 10, italic: true, color: { argb: 'FF1E293B' } };
-    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
-    cell.border = borderThin;
-  }
+  const todayStr = formatNgayLocal(new Date());
 
   // ==========================================
-  // DÒNG 2: Tiêu đề 15 cột chuẩn (Màu đỏ mận #A20000, Chữ trắng đậm)
+  // DÒNG 1: Tiêu đề báo cáo (Navy #0F2744)
+  // ==========================================
+  sheet.mergeCells(1, 1, 1, tongSoCot);
+  const rowTitle = sheet.getRow(1);
+  rowTitle.height = 34;
+  const titleCell = rowTitle.getCell(1);
+  titleCell.value = 'BÁO CÁO TỔNG HỢP HỒ SƠ DỰ ÁN & LỊCH SỬ TƯƠNG TÁC KHÁCH HÀNG';
+  titleCell.font = { name: 'Arial', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F2744' } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+  // ==========================================
+  // DÒNG 2: Phụ đề ngày xuất & quy mô
+  // ==========================================
+  sheet.mergeCells(2, 1, 2, tongSoCot);
+  const rowSub = sheet.getRow(2);
+  rowSub.height = 22;
+  const subCell = rowSub.getCell(1);
+  subCell.value = `Ngày xuất: ${formatNgayVN(todayStr)}   •   Tổng số dự án: ${danhSachDuAn.length}${maxSoLanTuongTac > 0 ? `   •   Tối đa ${maxSoLanTuongTac} lần tương tác KH` : ''}`;
+  subCell.font = { name: 'Arial', size: 9.5, italic: true, color: { argb: 'FF475569' } };
+  subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+  subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+  // ==========================================
+  // DÒNG 3: Header các cột
   // ==========================================
   const headerTexts = [
     'STT',
     'Đơn vị',
     'Tên dự án',
-    'Tên khách hàng',
+    'Khách hàng',
     'Loại dự án',
     'Kênh bán hàng',
     'Sản phẩm',
     'Sales phụ trách',
-    'Tình trạng dự án',
-    'Ngày bắt đầu dự kiến',
+    'Giai đoạn',
+    'Ngày bắt đầu',
     'Tháng/Năm',
     'Doanh thu dự tính (VNĐ)',
     'Doanh thu thực tế (VNĐ)',
     'Tiền về thực tế (VNĐ)',
-    'Ghi chú lịch trình gốc',
-    ...Array.from({ length: maxSoLanTuongTac }, (_, i) => `Tương tác ${i + 1}`)
+    'Ghi chú',
+    ...Array.from({ length: maxSoLanTuongTac }, (_, i) => `Tương tác KH ${i + 1}`)
   ];
 
-  const rowHeader = sheet.getRow(2);
-  rowHeader.height = 36;
+  const rowHeader = sheet.getRow(3);
+  rowHeader.height = 30;
   headerTexts.forEach((text, i) => {
-    const cell = rowHeader.getCell(i + 1);
+    const colIdx = i + 1;
+    const cell = rowHeader.getCell(colIdx);
     cell.value = text;
-    cell.font = { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: 'FFA20000' }
+      fgColor: { argb: colIdx > 15 ? 'FF0F766E' : 'FF1E3A5F' }
     };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = borderHeader;
@@ -344,29 +346,25 @@ export const xuatExcelBaoCaoDuAn = async ({
   );
 
   // ==========================================
-  // DÒNG 3: Dòng Tổng kết (Màu vàng #FFC000)
+  // DÒNG 4: Dòng Tổng cộng (Amber nhạt #FEF3C7)
   // ==========================================
-  const rowSummary = sheet.getRow(3);
-  rowSummary.height = 27;
+  const rowSummary = sheet.getRow(4);
+  rowSummary.height = 26;
   for (let c = 1; c <= tongSoCot; c++) {
     const cell = rowSummary.getCell(c);
     cell.border = borderThin;
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: 'FFFFC000' }
+      fgColor: { argb: 'FFFEF3C7' }
     };
-    cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FF000000' } };
+    cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF92400E' } };
   }
 
-  rowSummary.getCell(1).value = 0;
-  rowSummary.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
-  rowSummary.getCell(2).value = 'TỔNG CỘNG';
-  rowSummary.getCell(2).alignment = { vertical: 'middle', horizontal: 'center' };
-  rowSummary.getCell(15).value = 'Tổng hợp';
-  rowSummary.getCell(15).alignment = { vertical: 'middle', horizontal: 'center' };
+  rowSummary.getCell(3).value = 'TỔNG CỘNG';
+  rowSummary.getCell(3).alignment = { vertical: 'middle', horizontal: 'left' };
 
-  const startRow = 4;
+  const startRow = 5;
   const endRow = danhSachDuAn.length > 0 ? startRow + danhSachDuAn.length - 1 : startRow;
 
   if (danhSachDuAn.length > 0) {
@@ -386,14 +384,13 @@ export const xuatExcelBaoCaoDuAn = async ({
   rowSummary.getCell(14).alignment = { vertical: 'middle', horizontal: 'right' };
 
   // ==========================================
-  // DÒNG 4 TRỞ ĐI: Đổ dữ liệu từng dự án
+  // DÒNG 5 TRỞ ĐI: Đổ dữ liệu từng dự án
   // ==========================================
   danhSachDuAn.forEach((hda, idx) => {
     const kh = hda.khach_hang_id ? mapKH.get(hda.khach_hang_id) : null;
     const qlda = hda.nguoi_quan_ly_id ? mapNS.get(hda.nguoi_quan_ly_id) : null;
     const theoDoi = hda.nguoi_phu_trach_id ? mapNS.get(hda.nguoi_phu_trach_id) : null;
 
-    // Đơn vị (Tên chi nhánh của dự án hoặc nhân sự)
     let donViText = '';
     if (hda.chi_nhanh_id && mapCN.has(hda.chi_nhanh_id)) {
       donViText = mapCN.get(hda.chi_nhanh_id) || '';
@@ -403,7 +400,6 @@ export const xuatExcelBaoCaoDuAn = async ({
       donViText = mapCN.get(qlda.chi_nhanh_id) || '';
     }
 
-    // Loại dự án (Lấy từ Loại khách hàng: Nhà nước, Doanh nghiệp, Tư nhân)
     let loaiDuAnText = 'Doanh nghiệp';
     const rawLoaiKH = kh?.loai_khach_hang?.toLowerCase() || '';
     if (rawLoaiKH === 'to_chuc' || rawLoaiKH.includes('nhà nước') || rawLoaiKH.includes('nha nuoc')) {
@@ -416,16 +412,10 @@ export const xuatExcelBaoCaoDuAn = async ({
       loaiDuAnText = kh.loai_khach_hang;
     }
 
-    // Kênh bán hàng
     const kenhBanHangText = hda.kenh_ban_hang || 'Tự khai thác';
-
-    // Sản phẩm
     const sanPhamText = hda.san_pham_khac_mo_ta || hda.mo_ta || '';
-
-    // Sales phụ trách chính
     const salesText = theoDoi?.ho_va_ten || qlda?.ho_va_ten || '';
 
-    // Tình trạng dự án
     let tinhTrangText = 'Tiếp cận';
     if (hda.giai_doan) {
       if (MAP_TINH_TRANG_CHUAN[hda.giai_doan]) {
@@ -437,75 +427,66 @@ export const xuatExcelBaoCaoDuAn = async ({
       }
     }
 
-    // Ngày bắt đầu dự kiến (ngay_tao_ho_so hoặc ngay_tao)
     const ngayTiepCan = hda.ngay_tao_ho_so?.slice(0, 10) || hda.ngay_tao?.slice(0, 10) || '';
     const ngayBatDauStr = formatNgayVN(ngayTiepCan);
-
-    // Tháng/Năm (YYYYMM, ví dụ 202610)
     const thangNamStr = formatThangNam(ngayTiepCan);
 
-    // Doanh thu dự tính & Doanh thu thực tế & Tiền về thực tế
     const dtDuTinhVal = Number(hda.gia_tri_du_kien || hda.gia_tri_hop_dong || 0);
     const dtThucTeVal = Number(hda.gia_tri_hop_dong || 0);
     const tienVeThucTeVal = Number(hda.tien_ve_thuc_te || 0);
 
-    // Ghi chú lịch trình gốc & các cột kết quả tương tác
-    const tdList = (mapTienDo.get(hda.id) ?? []).sort((a, b) =>
-      (b.ngay_tao || '').localeCompare(a.ngay_tao || '')
-    );
-    const tienDoGanNhat = tdList[0]?.tinh_hinh_hien_tai ? `[Tiến độ]: ${tdList[0].tinh_hinh_hien_tai}` : '';
-    const ghiChuText = [hda.ghi_chu, tienDoGanNhat].filter(Boolean).join('\n') || '';
+    const ghiChuText = (hda.ghi_chu || '').trim();
     const dsKetQuaTuongTac = mapKetQuaTuongTac.get(hda.id) ?? [];
     const cacCotTuongTac = Array.from({ length: maxSoLanTuongTac }, (_, i) => dsKetQuaTuongTac[i] || '');
 
     const rowData = [
-      idx + 1,            // 1. STT
-      donViText,          // 2. Đơn vị
-      hda.ten_du_an,      // 3. Tên dự án
-      kh?.ten_khach_hang || '', // 4. Tên khách hàng
-      loaiDuAnText,       // 5. Loại dự án
-      kenhBanHangText,    // 6. Kênh bán hàng
-      sanPhamText,        // 7. Sản phẩm
-      salesText,          // 8. Sales phụ trách
-      tinhTrangText,      // 9. Tình trạng dự án
-      ngayBatDauStr,      // 10. Ngày bắt đầu dự kiến
-      thangNamStr,        // 11. Tháng/Năm
-      dtDuTinhVal,        // 12. Doanh thu dự tính (VNĐ)
-      dtThucTeVal,        // 13. Doanh thu thực tế (VNĐ)
-      tienVeThucTeVal,    // 14. Tiền về thực tế (VNĐ)
-      ghiChuText,         // 15. Ghi chú lịch trình gốc
-      ...cacCotTuongTac   // 16+: Tương tác 1..N (kết quả đạt được)
+      idx + 1,
+      donViText,
+      hda.ten_du_an,
+      kh?.ten_khach_hang || '',
+      loaiDuAnText,
+      kenhBanHangText,
+      sanPhamText,
+      salesText,
+      tinhTrangText,
+      ngayBatDauStr,
+      thangNamStr,
+      dtDuTinhVal,
+      dtThucTeVal,
+      tienVeThucTeVal,
+      ghiChuText,
+      ...cacCotTuongTac
     ];
 
     const row = sheet.addRow(rowData);
     row.height = tinhChieuCaoDong(rowData, colWidths);
+    const isEven = idx % 2 === 1;
 
     row.eachCell((cell, colNumber) => {
-      cell.font = { name: 'Times New Roman', size: 10 };
+      cell.font = { name: 'Arial', size: 9.5, color: { argb: 'FF0F172A' } };
       cell.border = borderThin;
+      if (isEven) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      }
 
-      // Căn chỉnh vị trí từng cột
-      if ([1, 2, 5, 6, 7, 8, 9, 10, 11].includes(colNumber)) {
-        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      if ([1, 2, 5, 6, 8, 9, 10, 11].includes(colNumber)) {
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       } else if ([12, 13, 14].includes(colNumber)) {
         cell.alignment = { vertical: 'middle', horizontal: 'right' };
         cell.numFmt = '#,##0';
       } else {
-        cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+        cell.alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
       }
 
-      // In đậm Tên dự án và Tên khách hàng
       if (colNumber === 3 || colNumber === 4) {
-        cell.font = { name: 'Times New Roman', size: 10, bold: true };
+        cell.font = { name: 'Arial', size: 9.5, bold: true, color: { argb: 'FF0F172A' } };
       }
     });
   });
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const dateStr = new Date().toISOString().slice(0, 10);
-  taiBlob(buffer, tenTep || `Bao_Cao_Tuan_Thang_Du_An_${dateStr}.xlsx`);
+  taiBlob(buffer, tenTep || `Bao_Cao_Ho_So_Du_An_${todayStr}.xlsx`);
 };
 
-// Giữ lại alias để tương thích ngược nếu có file khác import tên cũ
 export const xuatExcelTienDoDuAn = xuatExcelBaoCaoDuAn;
 export type TuyChonXuatExcelTienDo = TuyChonXuatExcelDuAn;

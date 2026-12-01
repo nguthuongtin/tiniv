@@ -14,6 +14,7 @@ import type { HoSoDuAn, TienDoDuAn } from '../../thu_vien/types/du_an';
 import type { KhachHang } from '../../thu_vien/types/khach_hang';
 import type { NhanSu } from '../../thu_vien/types/nhan_su';
 import { xuatExcelBaoCaoDuAn } from '../../dich_vu/ho_so_du_an/dich_vu_xuat_excel_du_an';
+import { danhSachTienDoTheoDanhSachDuAn } from '../../dich_vu/ho_so_du_an/dich_vu_tien_do_du_an';
 
 export type CheDoXuat = 'tat_ca' | 'bo_loc' | 'da_chon';
 
@@ -81,11 +82,15 @@ export default function ModalXuatExcelDuAn({
         tenTep = `Bao_Cao_Tuan_Thang_${danhSachCanXuat.length}_Du_An_${dateStr}.xlsx`;
       }
 
+      const dsTienDoDayDu = await danhSachTienDoTheoDanhSachDuAn(
+        danhSachCanXuat.map((d) => d.id)
+      ).catch(() => dsTienDo);
+
       await xuatExcelBaoCaoDuAn({
         danhSachDuAn: danhSachCanXuat,
         dsKhachHang,
         dsNhanSu,
-        dsTienDo,
+        dsTienDo: dsTienDoDayDu.length > 0 ? dsTienDoDayDu : dsTienDo,
         tenGiaiDoan,
         tenTep
       });

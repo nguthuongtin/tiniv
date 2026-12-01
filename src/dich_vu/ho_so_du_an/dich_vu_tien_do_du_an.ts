@@ -430,3 +430,36 @@ export const xoaDongBoLichSangTienDoDuAn = async (
     console.warn('[xoaDongBoLichSangTienDoDuAn] Lỗi xóa tiến độ liên kết:', err);
   }
 };
+
+
+/**
+ * Lấy toàn bộ lịch sử tiến độ của danh sách dự án (chia batch 30 ID để không bị giới hạn limit toàn cục).
+ */
+export const danhSachTienDoTheoDanhSachDuAn = async (
+  duAnIds: string[]
+): Promise<TienDoDuAn[]> => {
+  const ids = Array.from(new Set(duAnIds.filter(Boolean)));
+  if (ids.length === 0) return [];
+
+  const ketQua: TienDoDuAn[] = [];
+  const BATCH_SIZE = 30;
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    const chunk = ids.slice(i, i + BATCH_SIZE);
+    try {
+      const q = query(
+        thamChieuCollection(TEN_COLLECTION),
+        where('du_an_id', 'in', chunk)
+      );
+      const snap = await getDocs(q);
+      for (const d of snap.docs) {
+        const td = chuyenDoiDocThanhDoiTuong(d.id, d.data());
+        if (td.trang_thai_du_lieu !== 'da_xoa') {
+          ketQua.push(td);
+        }
+      }
+    } catch (err) {
+      console.warn('[danhSachTienDoTheoDanhSachDuAn] Lỗi batch:', err);
+    }
+  }
+  return ketQua;
+};
