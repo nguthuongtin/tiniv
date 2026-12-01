@@ -36,6 +36,29 @@ const taiBlob = (buffer: ExcelJS.Buffer, filename: string): void => {
   window.URL.revokeObjectURL(url);
 };
 
+const layKetQuaDatDuocTuTienDo = (td: TienDoDuAn): string => {
+  const kqTrucTiep = (td.ket_qua_thuc_hien || '').trim();
+  if (kqTrucTiep) return kqTrucTiep;
+
+  let raw = (td.tinh_hinh_hien_tai || '').trim();
+  if (!raw) return '';
+
+  // Làm sạch tiền tố trạng thái/lịch nếu có để giữ đúng nội dung kết quả đạt được
+  raw = raw
+    .replace(/^✅\s*\[Hoàn thành\]\s*/iu, '')
+    .replace(/^\[(?:CHƯA HOÀN THÀNH|Chưa hoàn thành|Tiến độ)\]\s*:?\s*/iu, '')
+    .replace(/^[🚗🏢⚡]\s*\[[^\]]+\]\s*(?:\[\d{2}:\d{2}\s*-\s*\d{2}:\d{2}\]\s*)?/iu, '')
+    .trim();
+
+  // Nếu có dạng "Tiêu đề lịch: Kết quả đạt được" hoặc "Kết quả: ..." -> lấy phần kết quả
+  const matchKq = raw.match(/(?:^|\n)\s*Kết quả(?:\s*đạt\s*được)?\s*:\s*([\s\S]+)$/i);
+  if (matchKq && matchKq[1]) {
+    return matchKq[1].trim();
+  }
+
+  return raw;
+};
+
 // Tính chiều cao dòng động để không bị cắt chữ trong Excel
 const tinhChieuCaoDong = (values: (string | number | null | undefined)[], widths: number[]): number => {
   let maxLines = 1;
@@ -110,13 +133,28 @@ export const xuatExcelBaoCaoDuAn = async ({
   const mapNS = new Map(dsNhanSu.map((n) => [n.id, n]));
   const mapCN = new Map((chiNhanhList || []).map((c) => [c.id, c.ten_chi_nhanh]));
 
-  // Nhóm tiến độ theo dự án
+  // Nhóm tiến độ theo dự án và sắp xếp theo thời gian tăng dần (Lần 1 -> Lần N)
   const mapTienDo = new Map<string, TienDoDuAn[]>();
+  const mapKetQuaTuongTac = new Map<string, string[]>();
   for (const td of dsTienDo) {
     if (td.trang_thai_du_lieu === 'da_xoa') continue;
     const arr = mapTienDo.get(td.du_an_id) ?? [];
     arr.push(td);
     mapTienDo.set(td.du_an_id, arr);
+  }
+
+  let maxSoLanTuongTac = 0;
+  for (const hda of danhSachDuAn) {
+    const arr = [...(mapTienDo.get(hda.id) ?? [])].sort((a, b) =>
+      (a.ngay_tao || '').localeCompare(b.ngay_tao || '')
+    );
+    const ketQuas = arr
+      .map((td) => layKetQuaDatDuocTuTienDo(td))
+      .filter((kq) => kq.length > 0);
+    mapKetQuaTuongTac.set(hda.id, ketQuas);
+    if (ketQuas.length > maxSoLanTuongTac) {
+      maxSoLanTuongTac = ketQuas.length;
+    }
   }
 
   const ExcelJS = (await import('exceljs')).default;
@@ -136,7 +174,7 @@ export const xuatExcelBaoCaoDuAn = async ({
     }
   ];
 
-  // Độ rộng 15 cột chuẩn 100% khớp file mẫu gốc
+  // Độ rộng 15 cột chuẩn + các cột lịch sử tương tác (1 lần tương tác = 1 cột)
   const colWidths = [
     6,     // 1. STT
     20,    // 2. Đơn vị
@@ -152,8 +190,10 @@ export const xuatExcelBaoCaoDuAn = async ({
     20,    // 12. Doanh thu dự tính (VNĐ)
     20,    // 13. Doanh thu thực tế (VNĐ)
     18,    // 14. Tiền về thực tế (VNĐ)
-    37     // 15. Ghi chú lịch trình gốc
+    37,    // 15. Ghi chú lịch trình gốc
+    ...Array.from({ length: maxSoLanTuongTac }, () => 36)
   ];
+  const tongSoCot = colWidths.length;
 
   colWidths.forEach((w, i) => {
     sheet.getColumn(i + 1).width = w;
@@ -192,9 +232,9 @@ export const xuatExcelBaoCaoDuAn = async ({
     15: 'Ghi chú thêm tình trạng khác của KH'
   };
 
-  for (let c = 1; c <= 15; c++) {
+  for (let c = 1; c <= tongSoCot; c++) {
     const cell = rowGuidance.getCell(c);
-    cell.value = guidanceTexts[c] || null;
+    cell.value = c > 15 ? 'Kết quả đạt được' : (guidanceTexts[c] || null);
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
@@ -223,7 +263,8 @@ export const xuatExcelBaoCaoDuAn = async ({
     'Doanh thu dự tính (VNĐ)',
     'Doanh thu thực tế (VNĐ)',
     'Tiền về thực tế (VNĐ)',
-    'Ghi chú lịch trình gốc'
+    'Ghi chú lịch trình gốc',
+    ...Array.from({ length: maxSoLanTuongTac }, (_, i) => `Tương tác ${i + 1}`)
   ];
 
   const rowHeader = sheet.getRow(2);
@@ -260,7 +301,7 @@ export const xuatExcelBaoCaoDuAn = async ({
   // ==========================================
   const rowSummary = sheet.getRow(3);
   rowSummary.height = 27;
-  for (let c = 1; c <= 15; c++) {
+  for (let c = 1; c <= tongSoCot; c++) {
     const cell = rowSummary.getCell(c);
     cell.border = borderThin;
     cell.fill = {
@@ -361,12 +402,14 @@ export const xuatExcelBaoCaoDuAn = async ({
     const dtThucTeVal = Number(hda.gia_tri_hop_dong || 0);
     const tienVeThucTeVal = Number(hda.tien_ve_thuc_te || 0);
 
-    // Ghi chú lịch trình gốc
+    // Ghi chú lịch trình gốc & các cột kết quả tương tác
     const tdList = (mapTienDo.get(hda.id) ?? []).sort((a, b) =>
       (b.ngay_tao || '').localeCompare(a.ngay_tao || '')
     );
     const tienDoGanNhat = tdList[0]?.tinh_hinh_hien_tai ? `[Tiến độ]: ${tdList[0].tinh_hinh_hien_tai}` : '';
     const ghiChuText = [hda.ghi_chu, tienDoGanNhat].filter(Boolean).join('\n') || '';
+    const dsKetQuaTuongTac = mapKetQuaTuongTac.get(hda.id) ?? [];
+    const cacCotTuongTac = Array.from({ length: maxSoLanTuongTac }, (_, i) => dsKetQuaTuongTac[i] || '');
 
     const rowData = [
       idx + 1,            // 1. STT
@@ -383,7 +426,8 @@ export const xuatExcelBaoCaoDuAn = async ({
       dtDuTinhVal,        // 12. Doanh thu dự tính (VNĐ)
       dtThucTeVal,        // 13. Doanh thu thực tế (VNĐ)
       tienVeThucTeVal,    // 14. Tiền về thực tế (VNĐ)
-      ghiChuText          // 15. Ghi chú lịch trình gốc
+      ghiChuText,         // 15. Ghi chú lịch trình gốc
+      ...cacCotTuongTac   // 16+: Tương tác 1..N (kết quả đạt được)
     ];
 
     const row = sheet.addRow(rowData);
