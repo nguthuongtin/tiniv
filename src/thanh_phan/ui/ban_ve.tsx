@@ -15,6 +15,7 @@ export interface BanVeProps {
   className?: string;
   khoa_khi_dong_khi_click_ngoai?: boolean;
   kich_thuoc?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full';
+  chieu_cao?: 'tu_dong' | 'cao' | 'day';
 }
 
 const MAP_KICH_THUOC: Record<'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full', string> = {
@@ -26,6 +27,12 @@ const MAP_KICH_THUOC: Record<'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'full', string>
   full: 'md:max-w-[95vw]'
 };
 
+const MAP_CHIEU_CAO: Record<'tu_dong' | 'cao' | 'day', string> = {
+  tu_dong: 'max-h-[88dvh] md:max-h-[88vh]',
+  cao: 'min-h-[78dvh] max-h-[92dvh] md:min-h-[460px] md:max-h-[88vh]',
+  day: 'h-[92dvh] md:h-auto md:min-h-[520px] md:max-h-[90vh]'
+};
+
 export const Ban_Ve: React.FC<BanVeProps> = ({
   mo,
   onDong,
@@ -35,7 +42,8 @@ export const Ban_Ve: React.FC<BanVeProps> = ({
   children,
   className,
   khoa_khi_dong_khi_click_ngoai = true,
-  kich_thuoc = 'md'
+  kich_thuoc = 'md',
+  chieu_cao = 'tu_dong'
 }) => {
   useEffect(() => {
     if (!mo) return;
@@ -68,9 +76,10 @@ export const Ban_Ve: React.FC<BanVeProps> = ({
       <div
         className={cn(
           'relative z-10 w-full bg-background flex flex-col overflow-hidden border border-border shadow-[var(--shadow-pop)]',
-          'max-h-[88dvh] rounded-t-[var(--radius-pop)] animate-in slide-in-from-bottom-6 duration-[var(--animate-duration-250)]',
+          'rounded-t-[var(--radius-pop)] animate-in slide-in-from-bottom-6 duration-[var(--animate-duration-250)]',
           MAP_KICH_THUOC[kich_thuoc],
-          'md:mx-auto md:max-h-[88vh] md:rounded-[var(--radius-pop)] md:animate-in md:fade-in md:zoom-in-[0.97] md:duration-[var(--animate-duration-200)]'
+          MAP_CHIEU_CAO[chieu_cao],
+          'md:mx-auto md:rounded-[var(--radius-pop)] md:animate-in md:fade-in md:zoom-in-[0.97] md:duration-[var(--animate-duration-200)]'
         )}
       >
         <div className="mx-auto mt-2 size-1 h-1.5 w-16 shrink-0 rounded-full bg-muted-foreground/20 md:hidden" />

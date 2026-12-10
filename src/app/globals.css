@@ -236,3 +236,11 @@
 .squircle-card { border-radius: 24px; }
 .squircle-btn { border-radius: 15px; }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+

@@ -32,10 +32,12 @@ import {
   FileCheck2,
   Eye,
   Plus,
-  RotateCcw
+  RotateCcw,
+  SlidersHorizontal
 } from 'lucide-react';
 import { cn } from '../../thu_vien/utils/cn';
 import { DaiDien } from '../ui/dai_dien';
+import { Ban_Ve, ThanhTabTruot, NutFAB } from '../ui';
 import { rutGonTenNhanVienQuyChuan } from '../../thu_vien/utils/format_ten';
 import { formatNgay, formatNgayGio } from '../../thu_vien/utils/format_ngay';
 import {
@@ -105,6 +107,7 @@ export default function HopYeuCauPhoiHop({
 }: Props) {
   const [tabHienTai, setTabHienTai] = useState<TabYeuCau>('can_toi_xu_ly');
   const [tuKhoaTim, setTuKhoaTim] = useState('');
+  const [moBoLocMobile, setMoBoLocMobile] = useState(false);
   const [trangHienTai, setTrangHienTai] = useState(1);
   const [cauHinhQuyTrinh, setCauHinhQuyTrinh] = useState<CauHinhQuyTrinhPhoiHop | null>(null);
 
@@ -1619,8 +1622,8 @@ export default function HopYeuCauPhoiHop({
 
   return (
     <div className="space-y-4">
-      {/* KHỐI HEADER TRANG */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-xs space-y-3">
+      {/* KHỐI CHÍNH: Phẳng trên Mobile, đóng khung trên Desktop */}
+      <div className="md:rounded-2xl md:border md:border-slate-200 md:bg-white md:p-5 md:shadow-xs space-y-3.5 sm:space-y-3">
         {/* Header Desktop: Tiêu đề + Nút tạo mới */}
         <div className="hidden sm:flex sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1651,76 +1654,53 @@ export default function HopYeuCauPhoiHop({
           )}
         </div>
 
-        {/* Header Mobile: Thống kê 3 thẻ nhanh (Cần tôi xử lý, Đang thực hiện, Hoàn thành) */}
-        <div className="sm:hidden grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setTabHienTai('can_toi_xu_ly');
+        {/* MOBILE: 1. Thanh Tab trượt trên cùng -> 2. Hàng ngữ cảnh & Nút Icon Lọc */}
+        <div className="sm:hidden space-y-2.5">
+          <ThanhTabTruot
+            kieu="underline"
+            gia_tri={tabHienTai}
+            khi_doi={(k) => {
+              setTabHienTai(k);
               setTrangHienTai(1);
             }}
-            className={cn(
-              'p-2.5 rounded-2xl border text-center transition active:scale-95 cursor-pointer',
-              tabHienTai === 'can_toi_xu_ly'
-                ? 'bg-rose-700 text-white border-rose-700 shadow-xs'
-                : thongKeTabs.can_toi_xu_ly > 0
-                ? 'bg-rose-50 border-rose-300 text-rose-800'
-                : 'bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50'
-            )}
-          >
-            <div className="text-base font-black tabular-nums leading-none">
-              {thongKeTabs.can_toi_xu_ly}
-            </div>
-            <div className={cn('text-[10.5px] font-bold mt-1 leading-none', tabHienTai === 'can_toi_xu_ly' ? 'text-rose-100' : 'text-rose-700')}>
-              Cần xử lý
-            </div>
-          </button>
+            muc={danhSachTabs.map((t) => ({
+              khoa: t.key,
+              nhan: t.nhan,
+              so_luong: t.count > 0 ? t.count : undefined
+            }))}
+          />
 
-          <button
-            type="button"
-            onClick={() => {
-              setTabHienTai('dang_chay');
-              setTrangHienTai(1);
-            }}
-            className={cn(
-              'p-2.5 rounded-2xl border text-center transition active:scale-95 cursor-pointer',
-              tabHienTai === 'dang_chay'
-                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                : 'bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50'
-            )}
-          >
-            <div className="text-base font-black tabular-nums leading-none">
-              {thongKeTabs.dang_chay}
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[13px] font-semibold text-slate-600 truncate">
+              <span className="tabular-nums">{dsSauLoc.length} yêu cầu</span>
+              {tuKhoaTim.trim() && (
+                <span className="text-[#107555]"> · “{tuKhoaTim.trim()}”</span>
+              )}
             </div>
-            <div className={cn('text-[10.5px] font-bold mt-1 leading-none', tabHienTai === 'dang_chay' ? 'text-slate-300' : 'text-slate-500')}>
-              Đang chạy
-            </div>
-          </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setTabHienTai('da_hoan_thanh');
-              setTrangHienTai(1);
-            }}
-            className={cn(
-              'p-2.5 rounded-2xl border text-center transition active:scale-95 cursor-pointer',
-              tabHienTai === 'da_hoan_thanh'
-                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                : 'bg-white border-slate-200/90 text-slate-800 hover:bg-slate-50'
-            )}
-          >
-            <div className="text-base font-black tabular-nums leading-none">
-              {thongKeTabs.da_hoan_thanh}
-            </div>
-            <div className={cn('text-[10.5px] font-bold mt-1 leading-none', tabHienTai === 'da_hoan_thanh' ? 'text-slate-300' : 'text-slate-500')}>
-              Hoàn thành
-            </div>
-          </button>
+            <button
+              type="button"
+              onClick={() => setMoBoLocMobile(true)}
+              aria-label="Tìm kiếm và lọc yêu cầu"
+              className={cn(
+                'relative size-11 rounded-xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0',
+                tuKhoaTim.trim()
+                  ? 'bg-emerald-50 border-emerald-300 text-[#107555]'
+                  : 'bg-white border-slate-200/90 text-slate-700'
+              )}
+            >
+              <SlidersHorizontal className="size-4.5" />
+              {tuKhoaTim.trim() && (
+                <span className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-[#107555] text-white text-xs font-bold flex items-center justify-center">
+                  1
+                </span>
+              )}
+            </button>
+          </div>
         </div>
 
-        {/* Thanh tìm kiếm nhanh + Nút tạo mới gọn gàng trên mobile */}
-        <div className="flex items-center gap-2">
+        {/* DESKTOP: Thanh tìm kiếm nhanh */}
+        <div className="hidden sm:flex items-center gap-2">
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-slate-400" />
             <input
@@ -1747,26 +1727,15 @@ export default function HopYeuCauPhoiHop({
             )}
           </div>
 
-          {onMoModalTaoYeuCau && (
-            <button
-              type="button"
-              onClick={onMoModalTaoYeuCau}
-              className="sm:hidden h-9 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 shadow-2xs transition cursor-pointer"
-            >
-              <Plus className="size-3.5 stroke-[2.5]" />
-              <span>Tạo YC</span>
-            </button>
-          )}
-
           {dsSauLoc.length > 0 && (
-            <span className="hidden sm:inline text-xs text-slate-400 whitespace-nowrap shrink-0 font-medium">
+            <span className="text-xs text-slate-400 whitespace-nowrap shrink-0 font-medium">
               {dsSauLoc.length} yêu cầu
             </span>
           )}
         </div>
 
-        {/* Thanh Tabs phân loại trạng thái (trượt ngang mượt mà trên mobile) */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b border-slate-100">
+        {/* DESKTOP: Thanh Tabs phân loại trạng thái */}
+        <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none border-b border-slate-100">
           {danhSachTabs.map((tab) => {
             const dangChon = tabHienTai === tab.key;
             return (
@@ -1778,7 +1747,7 @@ export default function HopYeuCauPhoiHop({
                   setTrangHienTai(1);
                 }}
                 className={cn(
-                  'h-8 px-2.5 sm:px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all shrink-0',
+                  'h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all shrink-0',
                   dangChon
                     ? 'bg-slate-900 text-white shadow-xs'
                     : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -1800,23 +1769,23 @@ export default function HopYeuCauPhoiHop({
           })}
         </div>
 
-        {/* DANH SÁCH YÊU CẦU DẠNG BẢNG GỌN GÀNG, CHUẨN MỰC */}
+        {/* DANH SÁCH YÊU CẦU */}
         {dsHienThi.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500 italic bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-sm text-slate-600 space-y-2">
             <p>
               {tabHienTai === 'can_toi_xu_ly'
-                ? 'Tuyệt vời! Hiện tại bạn không có yêu cầu nào đang chờ xử lý.'
+                ? 'Không có yêu cầu nào đang chờ xử lý.'
                 : tabHienTai === 'tat_ca'
-                ? 'Không có yêu cầu phối hợp nào.'
+                ? 'Không có yêu cầu nào.'
                 : `Không có yêu cầu nào ở mục "${danhSachTabs.find((t) => t.key === tabHienTai)?.nhan}".`}
             </p>
             {tuKhoaTim && soKetQuaTimTatCa > 0 && tabHienTai !== 'tat_ca' && (
               <button
                 type="button"
                 onClick={() => setTabHienTai('tat_ca')}
-                className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer block mx-auto not-italic"
+                className="text-sm text-[#107555] hover:underline font-semibold cursor-pointer block mx-auto"
               >
-                Tìm thấy {soKetQuaTimTatCa} yêu cầu ở các mục khác. Bấm để xem tất cả.
+                Xem {soKetQuaTimTatCa} kết quả ở Tất cả →
               </button>
             )}
           </div>
@@ -1961,133 +1930,87 @@ export default function HopYeuCauPhoiHop({
               </table>
             </div>
 
-            {/* 2. DANH SÁCH THẺ TINH GỌN TRÊN MOBILE: Chỉ tên yêu cầu đầy đủ & trạng thái ai đang thực hiện, icon nổi bật khi cần xử lý */}
-            <div className="md:hidden space-y-2">
+            {/* 2. DANH SÁCH THẺ PHẲNG CHUẨN MOBILE (3 DÒNG TỐI GIẢN) */}
+            <div className="md:hidden space-y-3">
               {dsHienThi.map((yc) => {
                 const tt = layThongTinHienThiHang(yc);
                 const tenNguoiTaoRutGon = rutGonTenNhanVienQuyChuan(yc.ten_nguoi_tao);
                 const tenNguoiXLRutGon = tt.nguoiNhan ? rutGonTenNhanVienQuyChuan(tt.nguoiNhan) : '';
-                const nsNguoiXL = tt.nguoiNhan ? mapNhanSuTheoTen.get(tt.nguoiNhan.trim().toLowerCase()) : null;
-                const nsNguoiTao = yc.ten_nguoi_tao ? mapNhanSuTheoTen.get(yc.ten_nguoi_tao.trim().toLowerCase()) : null;
-
                 const isHoanThanh = yc.trang_thai === 'da_hoan_thanh';
-
-                // Yêu cầu đến tài khoản hiện tại cần phải xử lý (phê duyệt, giao việc, nộp KQ, nghiệm thu, chỉnh sửa)
                 const canXuLy = Boolean(
                   tt.hanhDong &&
                   !isHoanThanh &&
                   (tt.hanhDong.label !== 'Sửa yêu cầu' || yc.trang_thai === 'yeu_cau_chinh_sua')
                 );
+                const nguoiLienQuan = tt.nguoiNhan
+                  ? `XL: ${tenNguoiXLRutGon || tt.nguoiNhan}`
+                  : `YC: ${tenNguoiTaoRutGon || yc.ten_nguoi_tao}`;
 
                 return (
                   <div
                     key={yc.id}
                     onClick={() => setYeuCauDangXemChiTiet(yc)}
                     className={cn(
-                      'p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 active:scale-[0.99] select-none',
-                      isHoanThanh
-                        ? 'bg-slate-50/70 border-slate-200/80 opacity-70'
-                        : 'bg-white border-slate-200/90 shadow-2xs hover:border-slate-300'
+                      'bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5 active:scale-[0.99] transition cursor-pointer',
+                      isHoanThanh && 'opacity-75'
                     )}
                   >
-                    {/* Icon phía trước: Nếu đến tài khoản hiện tại phải xử lý thì làm nổi bật lên! */}
-                    <div
-                      className={cn(
-                        'size-9 rounded-xl flex items-center justify-center shrink-0 border transition-all',
-                        canXuLy
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-md ring-2 ring-blue-500/30 relative'
-                          : 'bg-slate-100 text-slate-500 border-slate-200/80 shadow-2xs'
-                      )}
-                      title={canXuLy ? 'Cần bạn xử lý' : tt.nhanTrangThai}
-                    >
-                      {isHoanThanh ? (
-                        <Check className="size-4 stroke-[2]" />
-                      ) : canXuLy ? (
-                        <>
-                          <Sparkles className="size-4.5 stroke-[2.2]" />
-                          <span className="absolute -top-1 -right-1 size-2 rounded-full bg-rose-500 ring-2 ring-white animate-pulse" />
-                        </>
-                      ) : (
-                        <Sparkles className="size-4 stroke-[1.8]" />
-                      )}
-                    </div>
-
-                    {/* Nội dung trung tâm: Chỉ tên yêu cầu đầy đủ và trạng thái ai đang thực hiện */}
-                    <div className="flex-1 min-w-0">
-                      {/* Tên yêu cầu cho đầy đủ */}
+                    {/* Dòng 1: Tiêu đề + 1 Badge (chỉ hiện khi cần thiết, không lặp tab) */}
+                    <div className="flex items-start justify-between gap-2">
                       <h4
                         className={cn(
-                          'text-[13.5px] font-bold leading-snug break-words',
-                          isHoanThanh ? 'text-slate-500 line-through font-normal' : 'text-slate-900'
+                          'text-[15px] font-bold leading-snug line-clamp-2 flex-1 min-w-0',
+                          isHoanThanh ? 'text-slate-500 line-through font-medium' : 'text-slate-900'
                         )}
                       >
                         {taoTenYeuCauHienThi(yc)}
                       </h4>
-
-                      {/* Trạng thái & Ai đang thực hiện */}
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-1 flex-wrap">
-                        <span className="font-semibold text-slate-700">
-                          {tt.nhanTrangThai}
+                      {yc.trang_thai === 'yeu_cau_chinh_sua' ? (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                          Cần sửa
                         </span>
+                      ) : canXuLy && tabHienTai !== 'can_toi_xu_ly' ? (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-[#107555] border border-emerald-200 shrink-0">
+                          Cần xử lý
+                        </span>
+                      ) : null}
+                    </div>
 
-                        {tt.nguoiNhan ? (
-                          <>
-                            <span className="text-slate-300">•</span>
-                            <div
-                              className="inline-flex items-center gap-1 font-medium text-slate-600"
-                              title={`Người xử lý: ${tt.nguoiNhan}`}
-                            >
-                              <DaiDien
-                                ten={tt.nguoiNhan}
-                                anh={nsNguoiXL?.url_anh_dai_dien}
-                                kich_thuoc="xs"
-                                className="size-4 text-[8px] shrink-0"
-                              />
-                              <span>{tenNguoiXLRutGon || tt.nguoiNhan}</span>
-                            </div>
-                          </>
-                        ) : yc.ten_nguoi_tao && yc.trang_thai === 'yeu_cau_chinh_sua' ? (
-                          <>
-                            <span className="text-slate-300">•</span>
-                            <div
-                              className="inline-flex items-center gap-1 font-medium text-slate-600"
-                              title={`Người tạo: ${yc.ten_nguoi_tao}`}
-                            >
-                              <DaiDien
-                                ten={yc.ten_nguoi_tao}
-                                anh={nsNguoiTao?.url_anh_dai_dien}
-                                kich_thuoc="xs"
-                                className="size-4 text-[8px] shrink-0"
-                              />
-                              <span>{tenNguoiTaoRutGon || yc.ten_nguoi_tao}</span>
-                            </div>
-                          </>
-                        ) : null}
+                    {/* Dòng 2: Ngữ cảnh 1 dòng */}
+                    <div className="text-[13px] text-slate-600 truncate">
+                      {tt.nhanTrangThai} · {nguoiLienQuan}
+                      {tt.tgYeuCauNgan ? ` · ${tt.tgYeuCauNgan}` : ''}
+                    </div>
 
-                        {canXuLy && (
-                          <span className="ml-auto text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                            Cần bạn xử lý
-                          </span>
+                    {/* Dòng 3: Hành động */}
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                      <span className="text-[13px] font-semibold text-[#107555]">
+                        Xem chi tiết →
+                      </span>
+
+                      <div className="flex items-center gap-2 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        {tt.hanhDong && (
+                          <button
+                            type="button"
+                            onClick={tt.hanhDong.onClick}
+                            className="h-10 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[#107555] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 transition"
+                          >
+                            <tt.hanhDong.icon className="size-3.5" />
+                            <span>{tt.hanhDong.label}</span>
+                          </button>
+                        )}
+                        {(coQuyenAdmin || laNguoiTaoCuaYeuCau(yc)) && (
+                          <button
+                            type="button"
+                            onClick={() => setYeuCauDangXoa(yc)}
+                            className="size-10 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 inline-flex items-center justify-center cursor-pointer active:scale-95 transition"
+                            aria-label="Xóa yêu cầu"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
                         )}
                       </div>
                     </div>
-
-                    {/* Nút xóa nhanh cho Admin trên Mobile */}
-                    {(coQuyenAdmin || laNguoiTaoCuaYeuCau(yc)) && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setYeuCauDangXoa(yc);
-                        }}
-                        className="size-7 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 inline-flex items-center justify-center cursor-pointer transition shrink-0"
-                        title="Xóa yêu cầu"
-                      >
-                        <Trash2 className="size-3.5 text-rose-600" />
-                      </button>
-                    )}
-                    {/* Mũi tên dẫn vào xem chi tiết */}
-                    <ChevronRight className="size-4 text-slate-300 shrink-0" />
                   </div>
                 );
               })}
@@ -2097,16 +2020,16 @@ export default function HopYeuCauPhoiHop({
 
         {/* Phân trang */}
         {tongSoTrang > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <div className="flex items-center justify-between border-t border-slate-200/70 md:border-slate-100 pt-3 text-xs text-slate-600">
             <div>
-              Trang <span className="font-semibold text-slate-800">{trangHienTai}</span> / {tongSoTrang}
+              Trang <span className="font-bold text-slate-900">{trangHienTai}</span> / {tongSoTrang}
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={trangHienTai === 1}
                 onClick={() => setTrangHienTai((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium cursor-pointer"
+                className="h-10 sm:h-8 px-3 rounded-xl sm:rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-semibold cursor-pointer"
               >
                 Trước
               </button>
@@ -2122,7 +2045,7 @@ export default function HopYeuCauPhoiHop({
                       type="button"
                       onClick={() => setTrangHienTai(soTrang)}
                       className={cn(
-                        'size-7 rounded-lg text-xs font-semibold transition cursor-pointer',
+                        'hidden sm:inline-flex items-center justify-center size-8 rounded-lg text-xs font-semibold transition cursor-pointer',
                         trangHienTai === soTrang
                           ? 'bg-slate-900 text-white shadow-xs'
                           : 'hover:bg-slate-100 text-slate-600'
@@ -2134,7 +2057,7 @@ export default function HopYeuCauPhoiHop({
                 }
                 if (soTrang === trangHienTai - 2 || soTrang === trangHienTai + 2) {
                   return (
-                    <span key={soTrang} className="px-1 text-slate-400">
+                    <span key={soTrang} className="hidden sm:inline px-1 text-slate-400">
                       ...
                     </span>
                   );
@@ -2145,7 +2068,7 @@ export default function HopYeuCauPhoiHop({
                 type="button"
                 disabled={trangHienTai === tongSoTrang}
                 onClick={() => setTrangHienTai((p) => Math.min(tongSoTrang, p + 1))}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium cursor-pointer"
+                className="h-10 sm:h-8 px-3 rounded-xl sm:rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-semibold cursor-pointer"
               >
                 Sau
               </button>
@@ -2153,6 +2076,55 @@ export default function HopYeuCauPhoiHop({
           </div>
         )}
       </div>
+
+      {/* Bottom Sheet Tìm kiếm & Lọc Mobile */}
+      <Ban_Ve
+        mo={moBoLocMobile}
+        onDong={() => setMoBoLocMobile(false)}
+        tieu_de="Tìm kiếm yêu cầu"
+        kich_thuoc="sm"
+        cuoi={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setTuKhoaTim('');
+                setTrangHienTai(1);
+                setMoBoLocMobile(false);
+              }}
+              className="h-11 px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 cursor-pointer"
+            >
+              Đặt lại
+            </button>
+            <button
+              type="button"
+              onClick={() => setMoBoLocMobile(false)}
+              className="h-11 px-5 rounded-xl bg-[#107555] text-white text-sm font-bold cursor-pointer"
+            >
+              Áp dụng
+            </button>
+          </>
+        }
+      >
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1.5">Từ khóa</label>
+          <input
+            type="text"
+            value={tuKhoaTim}
+            onChange={(e) => {
+              setTuKhoaTim(e.target.value);
+              setTrangHienTai(1);
+            }}
+            placeholder="Tên yêu cầu, dự án, người tạo..."
+            className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+          />
+        </div>
+      </Ban_Ve>
+
+      {/* FAB Tạo yêu cầu hỗ trợ góc dưới phải Mobile */}
+      {onMoModalTaoYeuCau && (
+        <NutFAB onClick={onMoModalTaoYeuCau} nhan="Tạo yêu cầu hỗ trợ" />
+      )}
 
       {/* ========================================================================= */}
       {/* MODAL CHI TIẾT YÊU CẦU PHỐI HỢP (XEM ĐẦY ĐỦ TIẾN TRÌNH, HỒ SƠ & THAO TÁC) */}

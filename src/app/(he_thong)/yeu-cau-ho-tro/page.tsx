@@ -56,25 +56,34 @@ export default function TrangYeuCauHoTro() {
   }, []);
 
   return (
-    <Bo_Cuc_Trang khoang_cach_trong="space-y-4">
+    <Bo_Cuc_Trang khoang_cach_trong="space-y-4 pb-20 sm:pb-0">
       {/* NỘI DUNG HỘP YÊU CẦU */}
-      <div className="min-w-0">
-        <HopYeuCauPhoiHop
-          danhSachYeuCau={danhSachYeuCau}
-          nguoiDungHienTai={nguoiDungHienTai}
-          onXoaYeuCau={(ycId) => setDanhSachYeuCau((prev) => prev.filter((x) => x.id !== ycId))}
-          onCapNhatYeuCau={(ycCapNhat) =>
-            setDanhSachYeuCau((prev) =>
-              prev.map((x) => (x.id === ycCapNhat.id ? ycCapNhat : x))
-            )
-          }
-          onMoModalTaoYeuCau={() => {
-            setDuAnChoYeuCau(null);
-            setMoModalTaoYeuCau(true);
-          }}
-          onMoChiTietDuAn={(daId) => router.push(`/ho-so-du-an/${daId}`)}
-        />
-      </div>
+      {dangTai ? (
+        <div className="space-y-3 animate-pulse">
+          <div className="h-11 rounded-xl bg-white border border-slate-200/80" />
+          <div className="h-28 rounded-2xl bg-white border border-slate-200/80" />
+          <div className="h-28 rounded-2xl bg-white border border-slate-200/80" />
+          <div className="h-28 rounded-2xl bg-white border border-slate-200/80" />
+        </div>
+      ) : (
+        <div className="min-w-0">
+          <HopYeuCauPhoiHop
+            danhSachYeuCau={danhSachYeuCau}
+            nguoiDungHienTai={nguoiDungHienTai}
+            onXoaYeuCau={(ycId) => setDanhSachYeuCau((prev) => prev.filter((x) => x.id !== ycId))}
+            onCapNhatYeuCau={(ycCapNhat) =>
+              setDanhSachYeuCau((prev) =>
+                prev.map((x) => (x.id === ycCapNhat.id ? ycCapNhat : x))
+              )
+            }
+            onMoModalTaoYeuCau={() => {
+              setDuAnChoYeuCau(null);
+              setMoModalTaoYeuCau(true);
+            }}
+            onMoChiTietDuAn={(daId) => router.push(`/ho-so-du-an/${daId}`)}
+          />
+        </div>
+      )}
 
       {/* MODAL TẠO YÊU CẦU */}
       <ModalTaoYeuCauPhoiHop

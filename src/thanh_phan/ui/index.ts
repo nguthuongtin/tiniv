@@ -78,6 +78,10 @@ export {
 export type { KhungDanhSachProps, TheDuLieuMobileProps, PhanTrangProps } from './khung_danh_sach';
 
 export { ThanhLocChuan, MenuHanhDongMobile } from './bo_loc_mobile';
+export { ThanhTabTruot } from './tab_truot';
+export type { MucTabTruot, ThanhTabTruotProps } from './tab_truot';
+export { NutFAB } from './nut_fab';
+export type { NutFABProps } from './nut_fab';
 export type {
   ThanhLocChuanProps,
   ChipLocNhanh,

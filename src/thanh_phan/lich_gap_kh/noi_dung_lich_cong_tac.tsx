@@ -28,7 +28,8 @@ import {
   Trash2,
   Pencil,
   Car,
-  X
+  X,
+  SlidersHorizontal
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -88,7 +89,7 @@ import {
   dongBoLichSangTienDoDuAn,
   xoaDongBoLichSangTienDoDuAn
 } from '../../dich_vu/ho_so_du_an/dich_vu_tien_do_du_an';
-import { Bo_Cuc_Trang, Nut, DaiDien, ThanhSoLieu } from '../ui';
+import { Bo_Cuc_Trang, Nut, DaiDien, ThanhSoLieu, Ban_Ve, ThanhTabTruot, NutFAB } from '../ui';
 
 type CheDoXem = 'tuan' | 'thang' | 'danh_sach';
 
@@ -420,6 +421,7 @@ export function NoiDungLichCongTac({
 
   // Điều khiển Calendar & Bộ lọc
   const [cheDoXem, setCheDoXem] = useState<CheDoXem>(() => cheDoXemMacDinh || 'tuan');
+  const [moBoLocMobile, setMoBoLocMobile] = useState(false);
   const [ngayDangXem, setNgayDangXem] = useState<string>(homNayISO);
   const [ngayChonTrongThang, setNgayChonTrongThang] = useState<string>(homNayISO);
   const [ngayChonTuan, setNgayChonTuan] = useState<string>(homNayISO);
@@ -1044,8 +1046,108 @@ export function NoiDungLichCongTac({
     return Array.from(map.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   }, [dsLichLoc, ds7NgayTuan, homNayISO, ngayDangXem, cheDoXem]);
 
+  const soBoLocMobileDangBat =
+    (chiNhanhLoc !== 'tat_ca' ? 1 : 0) + (nhanSuLoc !== 'tat_ca' ? 1 : 0);
+
+  const renderTheLichMobile = (lich: LichGapKH) => {
+    const { chuTriId, dsHoTroIds, laLichDiHoTro } = layThongTinHoTroLich(
+      lich,
+      nhanSuLoc,
+      nguoiDungHienTai?.id
+    );
+    const chuTriNS = mapNhanSu.get(chuTriId);
+    const tenChuTriRutGon = rutGonTenNhanVienQuyChuan(chuTriNS?.ho_va_ten);
+    const tenCacBanHoTro = dsHoTroIds
+      .map((id) => rutGonTenNhanVienQuyChuan(mapNhanSu.get(id)?.ho_va_ten))
+      .filter(Boolean)
+      .join(' & ');
+    const infoH = taoTieuDeLichHienThi(lich);
+    const daXong = lich.trang_thai === 'da_hoan_thanh';
+    const daHuy = lich.trang_thai === 'huy';
+    const laDoiLich = lich.trang_thai === 'doi_lich';
+    const laQuaHanChuaBaoCao = kiemTraLichChuaBaoCao(lich, { homNayISO, phutHienTai });
+
+    const badgeTrangThai = daHuy
+      ? { nhan: 'Đã hủy', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+      : laDoiLich
+      ? { nhan: 'Dời lịch', cls: 'bg-purple-50 text-purple-800 border-purple-200' }
+      : daXong
+      ? { nhan: 'Đã xong', cls: 'bg-emerald-50 text-[#107555] border-emerald-200' }
+      : laQuaHanChuaBaoCao
+      ? { nhan: 'Chưa báo cáo', cls: 'bg-amber-50 text-amber-800 border-amber-200' }
+      : laLichDiHoTro
+      ? { nhan: 'Đi hỗ trợ', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' }
+      : { nhan: 'Đang chạy', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+
+    return (
+      <div
+        key={lich.id}
+        onClick={() => {
+          setLichDangSua(lich);
+          setMoModal(true);
+        }}
+        className={cn(
+          'bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5 active:scale-[0.99] transition cursor-pointer',
+          daHuy && 'opacity-65'
+        )}
+      >
+        {/* Dòng 1: Tiêu đề + 1 Badge trạng thái */}
+        <div className="flex items-start justify-between gap-2">
+          <h4
+            className={cn(
+              'text-[15px] font-bold leading-snug line-clamp-2 flex-1 min-w-0',
+              daXong ? 'text-slate-500 line-through font-medium' : 'text-slate-900'
+            )}
+          >
+            {infoH.tieuDeChinh}
+          </h4>
+          <span
+            className={cn(
+              'px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0',
+              badgeTrangThai.cls
+            )}
+          >
+            {badgeTrangThai.nhan}
+          </span>
+        </div>
+
+        {/* Dòng 2: Ngữ cảnh 1 dòng */}
+        <div className="text-[13px] text-slate-600 truncate">
+          {tenChuTriRutGon || 'Chưa gán'}
+          {tenCacBanHoTro ? ` + ${tenCacBanHoTro}` : ''}
+          {lich.dia_diem ? ` · ${lich.dia_diem}` : ''}
+        </div>
+
+        {/* Dòng 3: Chi tiết + Ghi nhận kết quả nhanh */}
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <span className="text-[13px] font-semibold text-[#107555]">
+            Chi tiết →
+          </span>
+          {!daHuy && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                moFormNhapKetQua(lich, e);
+              }}
+              className={cn(
+                'h-10 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer active:scale-95 transition',
+                daXong
+                  ? 'bg-emerald-50 border-emerald-200 text-[#107555]'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+              )}
+            >
+              <Check className="size-3.5" />
+              <span>{daXong ? 'Sửa KQ' : 'Ghi KQ'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
-    <Bo_Cuc_Trang khoang_cach_trong="space-y-3 sm:space-y-4">
+    <Bo_Cuc_Trang khoang_cach_trong="space-y-3.5 sm:space-y-4 pb-20 sm:pb-0">
 
 {/* Banner nhắc thông minh khi kỳ đang xem chưa có lịch nhưng có lịch ở kỳ khác */}
       {coLichNgoaiKyHienTai && lichGanNhat && (
@@ -1072,9 +1174,148 @@ export function NoiDungLichCongTac({
         </div>
       )}
 
-      {/* 3. THANH ĐIỀU HƯỚNG GOOGLE CALENDAR & BỘ LỌC */}
-      <div className="bg-white p-3 sm:p-4 rounded-[24px] sm:rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
-        {/* Cụm nút điều hướng ngày/tuần/tháng + Chuyển chế độ xem trên Mobile */}
+      {/* MOBILE: 0. Slide thẻ lọc nhân viên (avatar to trên, tên dưới) -> 1. Thanh Tab trượt -> 2. Hàng điều hướng & Lọc */}
+      <div className="sm:hidden space-y-2.5">
+        {laQuanLy && dsNhanSuSale.length > 0 && (
+          <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar -mx-4 px-4 pb-0.5 select-none">
+            <button
+              type="button"
+              onClick={() => setNhanSuLoc('tat_ca')}
+              className={cn(
+                'w-[74px] shrink-0 snap-start rounded-2xl border p-2 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer',
+                nhanSuLoc === 'tat_ca'
+                  ? 'bg-emerald-50/90 border-[#107555] ring-1 ring-[#107555]/25'
+                  : 'bg-white border-slate-200/80'
+              )}
+            >
+              <div
+                className={cn(
+                  'size-11 rounded-full flex items-center justify-center shrink-0 transition',
+                  nhanSuLoc === 'tat_ca'
+                    ? 'bg-[#107555] text-white'
+                    : 'bg-slate-100 text-slate-600'
+                )}
+              >
+                <Users className="size-5" />
+              </div>
+              <span
+                className={cn(
+                  'text-xs truncate w-full text-center leading-tight',
+                  nhanSuLoc === 'tat_ca' ? 'font-bold text-[#107555]' : 'font-semibold text-slate-700'
+                )}
+              >
+                Tất cả
+              </span>
+            </button>
+
+            {dsNhanSuSale.map((ns) => {
+              const dangChon = nhanSuLoc === ns.id;
+              const tenRutGon = rutGonTenNhanVienQuyChuan(ns.ho_va_ten);
+
+              return (
+                <button
+                  key={ns.id}
+                  type="button"
+                  onClick={() => setNhanSuLoc(dangChon ? 'tat_ca' : ns.id)}
+                  title={ns.ho_va_ten}
+                  className={cn(
+                    'w-[74px] shrink-0 snap-start rounded-2xl border p-2 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer',
+                    dangChon
+                      ? 'bg-emerald-50/90 border-[#107555] ring-1 ring-[#107555]/25'
+                      : 'bg-white border-slate-200/80'
+                  )}
+                >
+                  <DaiDien
+                    ten={ns.ho_va_ten}
+                    anh={ns.url_anh_dai_dien}
+                    kich_thuoc="md"
+                    className={cn(
+                      'size-11 text-sm shrink-0',
+                      dangChon ? 'ring-2 ring-[#107555] ring-offset-1' : 'ring-0'
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      'text-xs truncate w-full text-center leading-tight',
+                      dangChon ? 'font-bold text-[#107555]' : 'font-semibold text-slate-700'
+                    )}
+                  >
+                    {tenRutGon}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <ThanhTabTruot
+          kieu="underline"
+          gia_tri={cheDoXem}
+          khi_doi={setCheDoXem}
+          muc={[
+            { khoa: 'tuan', nhan: 'Tuần' },
+            { khoa: 'thang', nhan: 'Tháng' },
+            { khoa: 'danh_sach', nhan: 'Danh sách' }
+          ]}
+        />
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => diChuyenThoiGian(-1)}
+              aria-label="Kỳ trước"
+              className="size-10 rounded-xl border border-slate-200 bg-white text-slate-700 inline-flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNgayDangXem(homNayISO);
+                setNgayChonTrongThang(homNayISO);
+                setNgayChonTuan(homNayISO);
+              }}
+              className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13px] font-bold text-slate-900 truncate cursor-pointer active:scale-95 transition"
+            >
+              {tieuDeThoiGian}
+            </button>
+            <button
+              type="button"
+              onClick={() => diChuyenThoiGian(1)}
+              aria-label="Kỳ sau"
+              className="size-10 rounded-xl border border-slate-200 bg-white text-slate-700 inline-flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+
+          {laQuanLy && (
+            <button
+              type="button"
+              onClick={() => setMoBoLocMobile(true)}
+              aria-label="Lọc chi nhánh và nhân sự"
+              className={cn(
+                'relative size-11 rounded-xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0',
+                soBoLocMobileDangBat > 0
+                  ? 'bg-emerald-50 border-emerald-300 text-[#107555]'
+                  : 'bg-white border-slate-200/90 text-slate-700'
+              )}
+            >
+              <SlidersHorizontal className="size-4.5" />
+              {soBoLocMobileDangBat > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-[#107555] text-white text-xs font-bold flex items-center justify-center">
+                  {soBoLocMobileDangBat}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 3. THANH ĐIỀU HƯỚNG GOOGLE CALENDAR & BỘ LỌC (DESKTOP GIỮ NGUYÊN) */}
+      <div className="hidden sm:flex bg-white p-4 rounded-2xl border border-slate-200/80 shadow-[0_2px_10px_rgba(15,23,42,0.03)] flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        {/* Cụm nút điều hướng ngày/tuần/tháng */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <button
@@ -1084,14 +1325,14 @@ export function NoiDungLichCongTac({
                 setNgayChonTrongThang(homNayISO);
                 setNgayChonTuan(homNayISO);
               }}
-              className="px-3 py-1.5 rounded-full sm:rounded-xl text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              className="px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-200 text-slate-700 hover:bg-slate-50 transition cursor-pointer"
             >
               Hôm nay
             </button>
             <button
               type="button"
               onClick={() => diChuyenThoiGian(-1)}
-              className="p-1.5 rounded-full sm:rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+              className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
               title="Kỳ trước"
             >
               <ChevronLeft className="size-4" />
@@ -1099,54 +1340,26 @@ export function NoiDungLichCongTac({
             <button
               type="button"
               onClick={() => diChuyenThoiGian(1)}
-              className="p-1.5 rounded-full sm:rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+              className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition cursor-pointer"
               title="Kỳ sau"
             >
               <ChevronRight className="size-4" />
             </button>
           </div>
 
-          <h2 className="hidden sm:block text-base font-extrabold text-slate-900 ml-1 tabular-nums">
+          <h2 className="text-base font-extrabold text-slate-900 ml-1 tabular-nums">
             {tieuDeThoiGian}
           </h2>
-
-          {/* Segmented View Switcher trên Mobile: Tuần (mặc định - lịch dọc) & Tháng (lưới Google Calendar) */}
-          <div className="flex sm:hidden items-center p-1 bg-slate-100 rounded-full border border-slate-200/60">
-            <button
-              type="button"
-              onClick={() => setCheDoXem('tuan')}
-              className={cn(
-                'px-3 py-1 rounded-full text-[11.5px] font-bold transition cursor-pointer',
-                cheDoXem === 'tuan' || cheDoXem === 'danh_sach'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500'
-              )}
-            >
-              Tuần
-            </button>
-            <button
-              type="button"
-              onClick={() => setCheDoXem('thang')}
-              className={cn(
-                'px-3 py-1 rounded-full text-[11.5px] font-bold transition cursor-pointer',
-                cheDoXem === 'thang'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-500'
-              )}
-            >
-              Tháng
-            </button>
-          </div>
         </div>
 
         {/* Cụm lọc Chi nhánh, Nhân viên (Chỉ Quản lý mới thấy) & Chuyển chế độ xem Desktop */}
         <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2">
           {laQuanLy ? (
-            <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-2">
               <select
                 value={chiNhanhLoc}
                 onChange={(e) => setChiNhanhLoc(e.target.value)}
-                className="text-xs font-semibold px-3 py-2 rounded-full sm:rounded-xl border border-slate-200 bg-slate-50/70 focus:outline-hidden focus:bg-white min-w-0 truncate"
+                className="text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:outline-hidden focus:bg-white min-w-0 truncate"
               >
                 <option value="tat_ca">Tất cả chi nhánh</option>
                 {dsChiNhanh.map((cn) => (
@@ -1159,7 +1372,7 @@ export function NoiDungLichCongTac({
               <select
                 value={nhanSuLoc}
                 onChange={(e) => setNhanSuLoc(e.target.value)}
-                className="text-xs font-semibold px-3 py-2 rounded-full sm:rounded-xl border border-slate-200 bg-slate-50/70 focus:outline-hidden focus:bg-white min-w-0 truncate sm:max-w-[170px]"
+                className="text-xs font-semibold px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:outline-hidden focus:bg-white min-w-0 truncate max-w-[170px]"
               >
                 <option value="tat_ca">Tất cả nhân viên Sale</option>
                 {dsNhanSuSale.map((ns) => (
@@ -1177,7 +1390,7 @@ export function NoiDungLichCongTac({
           )}
 
           {/* Segmented View Switcher Desktop */}
-          <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/60">
+          <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/60">
             <button
               type="button"
               onClick={() => setCheDoXem('tuan')}
@@ -1219,7 +1432,7 @@ export function NoiDungLichCongTac({
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1239,8 +1452,8 @@ export function NoiDungLichCongTac({
         </div>
       </div>
 
-      {/* BỘ LỌC ICON NHÂN VIÊN SALE */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar select-none">
+      {/* BỘ LỌC ICON NHÂN VIÊN SALE (DESKTOP) */}
+      <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar select-none">
         <button
           type="button"
           onClick={() => setNhanSuLoc('tat_ca')}
@@ -1289,9 +1502,10 @@ export function NoiDungLichCongTac({
 
       {/* 4. NỘI DUNG LỊCH */}
       {dangTai ? (
-        <div className="py-20 bg-white rounded-2xl border border-slate-200/80 flex flex-col items-center justify-center text-slate-400">
-          <Loader2 className="size-7 animate-spin text-emerald-600 mb-2" />
-          <span className="text-sm font-medium">Đang tải lịch công tác...</span>
+        <div className="space-y-3 animate-pulse">
+          <div className="h-20 rounded-2xl bg-white border border-slate-200/80" />
+          <div className="h-28 rounded-2xl bg-white border border-slate-200/80" />
+          <div className="h-28 rounded-2xl bg-white border border-slate-200/80" />
         </div>
       ) : (
         <>
@@ -1521,32 +1735,10 @@ export function NoiDungLichCongTac({
               )}
 
               {/* MOBILE: LỊCH TUẦN DẠNG AGENDA TƯƠNG TÁC (Tuần strip + Danh sách thẻ ngày) */}
+              {/* GIAO DIỆN MOBILE (< 640px): Dải 7 ngày sạch sẽ + Danh sách thẻ phẳng */}
               <div className="sm:hidden space-y-3">
-                {/* 1. Thanh chọn tuần gọn gàng */}
-                <div className="bg-[#0e3e2d] rounded-2xl p-3.5 space-y-3 shadow-md">
-                  <div className="flex items-center justify-between text-white">
-                    <button
-                      type="button"
-                      onClick={() => chuyenTuanMobile(-1)}
-                      aria-label="Tuần trước"
-                      className="size-8 rounded-full flex items-center justify-center text-white/80 hover:bg-white/10 active:scale-95 transition cursor-pointer"
-                    >
-                      <ChevronLeft className="size-4" />
-                    </button>
-                    <span className="text-sm font-bold text-white tracking-tight">
-                      Tháng {Number(ngayTuanHienThi.iso.slice(5, 7))}, {ngayTuanHienThi.iso.slice(0, 4)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => chuyenTuanMobile(1)}
-                      aria-label="Tuần sau"
-                      className="size-8 rounded-full flex items-center justify-center text-white/80 hover:bg-white/10 active:scale-95 transition cursor-pointer"
-                    >
-                      <ChevronRight className="size-4" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-6 gap-1">
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-2.5">
+                  <div className={cn('grid gap-1', ds7NgayTuan.length === 6 ? 'grid-cols-6' : 'grid-cols-7')}>
                     {ds7NgayTuan.map((ngay, idx) => {
                       const dangChon = ngay.iso === ngayTuanHienThi.iso;
                       const coLich = dsLichLoc.some((l) => l.ngay === ngay.iso);
@@ -1555,27 +1747,25 @@ export function NoiDungLichCongTac({
                           key={ngay.iso}
                           type="button"
                           onClick={() => setNgayChonTuan(ngay.iso)}
-                          className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 transition"
+                          className={cn(
+                            'min-h-13 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 transition',
+                            dangChon
+                              ? 'bg-[#107555] text-white'
+                              : ngay.laHomNay
+                              ? 'bg-emerald-50 text-[#107555] border border-emerald-200'
+                              : 'text-slate-700 hover:bg-slate-50'
+                          )}
                         >
-                          <span className="text-[10.5px] font-medium text-emerald-200/70">
+                          <span className={cn('text-xs font-semibold', dangChon ? 'text-white/90' : 'text-slate-500')}>
                             {idx === 6 ? 'CN' : `T${idx + 2}`}
                           </span>
-                          <span
-                            className={cn(
-                              'size-8 rounded-full flex items-center justify-center text-[13px] font-bold tabular-nums transition',
-                              dangChon
-                                ? 'bg-amber-400 text-[#0e3e2d] shadow-xs'
-                                : ngay.laHomNay
-                                ? 'bg-emerald-600 text-white font-black shadow-xs ring-2 ring-emerald-300'
-                                : 'text-white'
-                            )}
-                          >
+                          <span className="text-sm font-bold tabular-nums leading-none mt-0.5">
                             {ngay.ngayThang.slice(0, 2)}
                           </span>
                           <span
                             className={cn(
-                              'size-1.5 rounded-full',
-                              coLich ? 'bg-amber-300' : 'bg-transparent'
+                              'size-1.5 rounded-full mt-0.5',
+                              coLich ? (dangChon ? 'bg-white' : 'bg-[#107555]') : 'bg-transparent'
                             )}
                           />
                         </button>
@@ -1584,197 +1774,23 @@ export function NoiDungLichCongTac({
                   </div>
                 </div>
 
-                {/* 2. Tiêu đề ngày đang chọn + 1 Nút thêm lịch tinh gọn trên mobile */}
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
-                      {ngayTuanHienThi.thu}, {ngayTuanHienThi.ngayThang}
-                    </h3>
-                    {ngayTuanHienThi.laHomNay && (
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wide shadow-2xs">
-                        HÔM NAY
-                      </span>
-                    )}
-                    <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10.5px] font-bold">
-                      {lichNgayChon.length} việc
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGiaTriMacDinhModal({
-                        ngay: ngayTuanHienThi.iso,
-                        gio_bat_dau: '08:30'
-                      });
-                      setLichDangSua(null);
-                      setMoModal(true);
-                    }}
-                    className="h-8 px-3 rounded-xl bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 transition shadow-2xs cursor-pointer"
-                  >
-                    <Plus className="size-3.5 stroke-[2.5]" />
-                    <span>Lên lịch</span>
-                  </button>
+                {/* Ngữ cảnh ngày đang chọn */}
+                <div className="flex items-center justify-between text-[13px] font-semibold text-slate-600 px-0.5">
+                  <span>
+                    {ngayTuanHienThi.thu}, {ngayTuanHienThi.ngayThang}
+                    {ngayTuanHienThi.laHomNay ? ' · Hôm nay' : ''}
+                  </span>
+                  <span className="tabular-nums">{lichNgayChon.length} việc</span>
                 </div>
 
-                {/* 3. Danh sách tác nghiệp ngày được chọn (đồng bộ chuẩn PC: trạng thái thay giờ, Avatar Bá + Cường Em & Tú, nút check kết quả) */}
+                {/* Danh sách thẻ phẳng */}
                 {lichNgayChon.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-6 text-center space-y-3">
-                    <div className="size-10 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
-                      <CalendarIcon className="size-5" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-700">Chưa có lịch làm việc cho ngày này</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">Bấm nút bên dưới để lên lịch công tác hoặc việc tại văn phòng</p>
-                    </div>
-                    <div className="flex items-center justify-center pt-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGiaTriMacDinhModal({
-                            ngay: ngayTuanHienThi.iso,
-                            gio_bat_dau: '08:30'
-                          });
-                          setLichDangSua(null);
-                          setMoModal(true);
-                        }}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-95 transition"
-                      >
-                        <Plus className="size-4 stroke-[2.5]" />
-                        <span>Lên lịch làm việc</span>
-                      </button>
-                    </div>
+                  <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-sm text-slate-600">
+                    Chưa có lịch làm việc cho ngày này.
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    {lichNgayChon.map((lich) => {
-                      const { chuTriId, dsHoTroIds, coNguoiHoTro, laLichDiHoTro } = layThongTinHoTroLich(
-                        lich,
-                        nhanSuLoc,
-                        nguoiDungHienTai?.id
-                      );
-                      const chuTriNS = mapNhanSu.get(chuTriId);
-                      const tenChuTriRutGon = rutGonTenNhanVienQuyChuan(chuTriNS?.ho_va_ten);
-                      const tenCacBanHoTro = dsHoTroIds
-                        .map((id) => rutGonTenNhanVienQuyChuan(mapNhanSu.get(id)?.ho_va_ten))
-                        .filter(Boolean)
-                        .join(' & ');
-                      const infoH = taoTieuDeLichHienThi(lich);
-                      const daXong = lich.trang_thai === 'da_hoan_thanh';
-                      const daHuy = lich.trang_thai === 'huy';
-                      const laDoiLich = lich.trang_thai === 'doi_lich';
-                      const laQuaHanChuaBaoCao = kiemTraLichChuaBaoCao(lich, { homNayISO, phutHienTai });
-
-                      return (
-                        <div
-                          key={lich.id}
-                          onClick={() => {
-                            setLichDangSua(lich);
-                            setMoModal(true);
-                          }}
-                          className={cn(
-                            'p-3 rounded-2xl border transition-all cursor-pointer flex flex-col gap-2 active:scale-[0.99] select-none shadow-2xs',
-                            daHuy
-                              ? 'bg-slate-100/80 border-slate-200 opacity-60'
-                              : laDoiLich
-                              ? 'bg-purple-50/50 border-purple-200/80'
-                              : daXong
-                              ? 'bg-emerald-50/40 border-emerald-200/80'
-                              : laQuaHanChuaBaoCao
-                              ? 'bg-amber-50/60 border-amber-300 ring-1 ring-amber-300/40 shadow-xs'
-                              : laLichDiHoTro
-                              ? 'bg-indigo-50/40 border-l-4 border-l-indigo-600 border-indigo-200 shadow-xs'
-                              : 'bg-white border-slate-200/90 hover:border-slate-300'
-                          )}
-                        >
-                          {/* Hàng 1: Trạng thái lịch (thay thế vị trí thời gian) + Tag Đi hỗ trợ (nếu có) + Nút check hoàn thành */}
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                              {daHuy ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
-                                  Đã hủy
-                                </span>
-                              ) : laDoiLich ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200">
-                                  Dời lịch
-                                </span>
-                              ) : daXong ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                  Đã có kết quả
-                                </span>
-                              ) : laQuaHanChuaBaoCao ? (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
-                                  Chưa báo cáo
-                                </span>
-                              ) : (
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                  Đang thực hiện
-                                </span>
-                              )}
-
-                              {laLichDiHoTro && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-indigo-600 text-white shadow-2xs shrink-0">
-                                  <Users className="size-3 stroke-[2.5]" />
-                                  <span>Đi hỗ trợ</span>
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Nút check ghi nhận kết quả nhanh */}
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                moFormNhapKetQua(lich, e);
-                              }}
-                              className={cn(
-                                'size-7 rounded-lg border flex items-center justify-center transition cursor-pointer shrink-0 active:scale-95 shadow-2xs',
-                                daXong
-                                  ? 'bg-emerald-600 border-emerald-600 text-white'
-                                  : 'bg-white border-slate-300 text-slate-300 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50/50'
-                              )}
-                              title={daXong ? 'Đã xong (Bấm xem/sửa kết quả)' : 'Bấm để ghi kết quả / hoàn thành'}
-                            >
-                              <Check className="size-4 stroke-[3]" />
-                            </button>
-                          </div>
-
-                          {/* Hàng 2: Tiêu đề công tác */}
-                          <h4
-                            className={cn(
-                              'text-[13.5px] font-bold leading-snug line-clamp-2',
-                              daXong ? 'text-slate-600 line-through' : 'text-slate-900'
-                            )}
-                          >
-                            {infoH.tieuDeChinh}
-                          </h4>
-
-                          {/* Hàng 3: Nhân sự: [Avatar Bá] Bá (in đậm) + C. Em & C. Tú */}
-                          <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-100/90">
-                            <div className="inline-flex items-center gap-1.5 min-w-0 flex-1">
-                              {chuTriNS && (
-                                <DaiDien
-                                  ten={chuTriNS.ho_va_ten}
-                                  anh={chuTriNS.url_anh_dai_dien}
-                                  kich_thuoc="xs"
-                                  className="size-4.5 text-[8.5px] shrink-0"
-                                />
-                              )}
-                              <div className="text-[11.5px] truncate">
-                                <span className="font-black text-slate-900">
-                                  {tenChuTriRutGon}
-                                </span>
-                                {dsHoTroIds.length > 0 && tenCacBanHoTro && (
-                                  <span className="text-slate-600 font-semibold">
-                                    {' '}+ {tenCacBanHoTro}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
+                  <div className="space-y-3">
+                    {lichNgayChon.map((lich) => renderTheLichMobile(lich))}
                   </div>
                 )}
               </div>
@@ -1915,10 +1931,11 @@ export function NoiDungLichCongTac({
               </div>
 
               {/* MOBILE: LỊCH THÁNG KIỂU GOOGLE CALENDAR (Đánh dấu chấm trên ngày có lịch, bấm vào hiện chi tiết bên dưới) */}
-              <div className="sm:hidden space-y-2.5">
-                <div className="bg-white rounded-[26px] border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.03)] p-3">
-                  {/* Header Thứ gọn gàng */}
-                  <div className="grid grid-cols-7 text-center pb-2 mb-1 border-b border-slate-100 text-[11px] font-extrabold uppercase text-slate-400">
+              {/* GIAO DIỆN MOBILE (< 640px): Lưới lịch tháng sạch + Danh sách phẳng bên dưới */}
+              <div className="sm:hidden space-y-3">
+                <div className="bg-white rounded-2xl border border-slate-200/80 p-3">
+                  {/* Header Thứ */}
+                  <div className="grid grid-cols-7 text-center pb-2 mb-1 border-b border-slate-100 text-xs font-bold text-slate-500">
                     <div>T2</div>
                     <div>T3</div>
                     <div>T4</div>
@@ -1928,12 +1945,10 @@ export function NoiDungLichCongTac({
                     <div className="text-rose-500">CN</div>
                   </div>
 
-                  {/* Lưới 7 cột vừa khít màn hình điện thoại */}
+                  {/* Lưới 7 cột */}
                   <div className="grid grid-cols-7 gap-y-1">
                     {luoiNgayThang.map((oNgay) => {
-                      const lichNgay = dsLichLoc.filter(
-                        (l) => l.ngay === oNgay.iso
-                      );
+                      const lichNgay = dsLichLoc.filter((l) => l.ngay === oNgay.iso);
                       const dangChon = ngayChonTrongThang === oNgay.iso;
                       const coLich = lichNgay.length > 0;
 
@@ -1943,45 +1958,28 @@ export function NoiDungLichCongTac({
                           type="button"
                           onClick={() => setNgayChonTrongThang(oNgay.iso)}
                           className={cn(
-                            'h-12 rounded-2xl flex flex-col items-center justify-center relative transition cursor-pointer',
-                            !oNgay.trongThang && 'opacity-35',
+                            'h-12 rounded-xl flex flex-col items-center justify-center relative transition cursor-pointer',
+                            !oNgay.trongThang && 'opacity-30',
                             dangChon
-                              ? 'bg-[#107555] text-white shadow-xs'
+                              ? 'bg-[#107555] text-white'
                               : oNgay.laHomNay
-                              ? 'bg-emerald-50 text-[#107555] ring-1 ring-emerald-300'
+                              ? 'bg-emerald-50 text-[#107555] border border-emerald-200'
                               : coLich
                               ? 'bg-emerald-50/40 text-slate-900'
                               : 'text-slate-700 hover:bg-slate-50'
                           )}
                         >
-                          <span className="text-[13px] font-extrabold tabular-nums leading-none">
+                          <span className="text-[13px] font-bold tabular-nums leading-none">
                             {oNgay.ngaySo}
                           </span>
-
-                          {/* Dấu chấm đánh dấu ngày có lịch hẹn */}
-                          <div className="h-2.5 flex items-center justify-center gap-0.5 mt-1">
+                          <div className="h-2 flex items-center justify-center gap-0.5 mt-1">
                             {coLich && (
-                              <>
-                                {lichNgay.slice(0, 3).map((l) => (
-                                  <span
-                                    key={l.id}
-                                    className={cn(
-                                      'size-1.5 rounded-full',
-                                      dangChon ? 'bg-white' : 'bg-[#107555]'
-                                    )}
-                                  />
-                                ))}
-                                {lichNgay.length > 3 && (
-                                  <span
-                                    className={cn(
-                                      'text-[8px] font-black leading-none',
-                                      dangChon ? 'text-emerald-100' : 'text-[#107555]'
-                                    )}
-                                  >
-                                    +
-                                  </span>
+                              <span
+                                className={cn(
+                                  'size-1.5 rounded-full',
+                                  dangChon ? 'bg-white' : 'bg-[#107555]'
                                 )}
-                              </>
+                              />
                             )}
                           </div>
                         </button>
@@ -1990,168 +1988,23 @@ export function NoiDungLichCongTac({
                   </div>
                 </div>
 
-                {/* Danh sách lịch hẹn của ngày đang bấm chọn trên lịch tháng */}
+                {/* Danh sách lịch hẹn của ngày đang chọn (thẻ phẳng trực tiếp, không lồng khung) */}
                 {(() => {
                   const lichNgayChon = dsLichLoc.filter((l) => l.ngay === ngayChonTrongThang);
                   return (
-                    <div className="bg-white rounded-[26px] border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.03)] overflow-hidden">
-                      <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <CalendarIcon className="size-4 text-[#107555]" />
-                          <span className="text-[13.5px] font-extrabold text-slate-900">
-                            Lịch ngày {formatNgay(ngayChonTrongThang)}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[11px] font-extrabold tabular-nums">
-                            {lichNgayChon.length}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleMoThemNhanh(ngayChonTrongThang, '09:00')}
-                          title="Thêm lịch vào ngày đang chọn"
-                          aria-label="Thêm lịch vào ngày đang chọn"
-                          className="size-8 rounded-full bg-[#107555] text-white flex items-center justify-center active:scale-95 transition cursor-pointer"
-                        >
-                          <Plus className="size-4 stroke-[2.5]" />
-                        </button>
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between text-[13px] font-semibold text-slate-600 px-0.5">
+                        <span>Ngày {formatNgay(ngayChonTrongThang)}</span>
+                        <span className="tabular-nums">{lichNgayChon.length} việc</span>
                       </div>
 
                       {lichNgayChon.length === 0 ? (
-                        <div className="py-8 px-4 text-center">
-                          <p className="text-xs font-medium text-slate-400">
-                            Chưa có lịch hẹn nào trong ngày {formatNgay(ngayChonTrongThang)}
-                          </p>
+                        <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-sm text-slate-600">
+                          Chưa có lịch làm việc cho ngày này.
                         </div>
                       ) : (
-                        <div className="p-2.5 bg-slate-50 space-y-2">
-                          {lichNgayChon.map((lich) => {
-                            const { chuTriId, dsHoTroIds, coNguoiHoTro, laLichDiHoTro } = layThongTinHoTroLich(
-                              lich,
-                              nhanSuLoc,
-                              nguoiDungHienTai?.id
-                            );
-                            const chuTriNS = mapNhanSu.get(chuTriId);
-                            const tenChuTriRutGon = rutGonTenNhanVienQuyChuan(chuTriNS?.ho_va_ten);
-                            const tenCacBanHoTro = dsHoTroIds
-                              .map((id) => rutGonTenNhanVienQuyChuan(mapNhanSu.get(id)?.ho_va_ten))
-                              .filter(Boolean)
-                              .join(' & ');
-                            const infoH = taoTieuDeLichHienThi(lich);
-                            const daXong = lich.trang_thai === 'da_hoan_thanh';
-                            const daHuy = lich.trang_thai === 'huy';
-                            const laDoiLich = lich.trang_thai === 'doi_lich';
-                            const laQuaHanChuaBaoCao = kiemTraLichChuaBaoCao(lich, { homNayISO, phutHienTai });
-
-                            return (
-                              <div
-                                key={lich.id}
-                                onClick={() => {
-                                  setLichDangSua(lich);
-                                  setMoModal(true);
-                                }}
-                                className={cn(
-                                  'p-3 rounded-2xl border transition-all cursor-pointer flex flex-col gap-2 active:scale-[0.99] select-none shadow-2xs',
-                                  daHuy
-                                    ? 'bg-slate-100/80 border-slate-200 opacity-60'
-                                    : laDoiLich
-                                    ? 'bg-purple-50/50 border-purple-200/80'
-                                    : daXong
-                                    ? 'bg-emerald-50/40 border-emerald-200/80'
-                                    : laQuaHanChuaBaoCao
-                                    ? 'bg-amber-50/60 border-amber-300 ring-1 ring-amber-300/40 shadow-xs'
-                                    : laLichDiHoTro
-                                    ? 'bg-indigo-50/40 border-l-4 border-l-indigo-600 border-indigo-200 shadow-xs'
-                                    : 'bg-white border-slate-200/90 hover:border-slate-300'
-                                )}
-                              >
-                                {/* Hàng 1: Trạng thái lịch + Tag Đi hỗ trợ (nếu có) + Nút check hoàn thành */}
-                                <div className="flex items-center justify-between gap-2">
-                                  <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                                    {daHuy ? (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
-                                        Đã hủy
-                                      </span>
-                                    ) : laDoiLich ? (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-100 text-purple-800 border border-purple-200">
-                                        Dời lịch
-                                      </span>
-                                    ) : daXong ? (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                        Đã có kết quả
-                                      </span>
-                                    ) : laQuaHanChuaBaoCao ? (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 animate-pulse">
-                                        Chưa báo cáo
-                                      </span>
-                                    ) : (
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                        Đang thực hiện
-                                      </span>
-                                    )}
-
-                                    {laLichDiHoTro && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wide bg-indigo-600 text-white shadow-2xs shrink-0">
-                                        <Users className="size-3 stroke-[2.5]" />
-                                        <span>Đi hỗ trợ</span>
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {/* Nút check ghi nhận kết quả nhanh */}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      moFormNhapKetQua(lich, e);
-                                    }}
-                                    className={cn(
-                                      'size-7 rounded-lg border flex items-center justify-center transition cursor-pointer shrink-0 active:scale-95 shadow-2xs',
-                                      daXong
-                                        ? 'bg-emerald-600 border-emerald-600 text-white'
-                                        : 'bg-white border-slate-300 text-slate-300 hover:border-emerald-500 hover:text-emerald-600 hover:bg-emerald-50/50'
-                                    )}
-                                    title={daXong ? 'Đã xong (Bấm xem/sửa kết quả)' : 'Bấm để ghi kết quả / hoàn thành'}
-                                  >
-                                    <Check className="size-4 stroke-[3]" />
-                                  </button>
-                                </div>
-
-                                {/* Hàng 2: Tiêu đề công tác */}
-                                <h4
-                                  className={cn(
-                                    'text-[13.5px] font-bold leading-snug line-clamp-2',
-                                    daXong ? 'text-slate-600 line-through' : 'text-slate-900'
-                                  )}
-                                >
-                                  {infoH.tieuDeChinh}
-                                </h4>
-
-                                {/* Hàng 3: Nhân sự: [Avatar Bá] Bá (in đậm) + C. Em & C. Tú */}
-                                <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-slate-100/90">
-                                  <div className="inline-flex items-center gap-1.5 min-w-0 flex-1">
-                                    {chuTriNS && (
-                                      <DaiDien
-                                        ten={chuTriNS.ho_va_ten}
-                                        anh={chuTriNS.url_anh_dai_dien}
-                                        kich_thuoc="xs"
-                                        className="size-4.5 text-[8.5px] shrink-0"
-                                      />
-                                    )}
-                                    <div className="text-[11.5px] truncate">
-                                      <span className="font-black text-slate-900">
-                                        {tenChuTriRutGon}
-                                      </span>
-                                      {dsHoTroIds.length > 0 && tenCacBanHoTro && (
-                                        <span className="text-slate-600 font-semibold">
-                                          {' '}+ {tenCacBanHoTro}
-                                        </span>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })}
+                        <div className="space-y-3">
+                          {lichNgayChon.map((lich) => renderTheLichMobile(lich))}
                         </div>
                       )}
                     </div>
@@ -2161,9 +2014,35 @@ export function NoiDungLichCongTac({
             </>
           )}
 
-          {/* CHẾ ĐỘ 3: DANH SÁCH CHI TIẾT THEO NGÀY TRÊN DESKTOP (AGENDA) */}
+          {/* CHẾ ĐỘ 3: DANH SÁCH CHI TIẾT THEO NGÀY */}
           {cheDoXem === 'danh_sach' && (
-            <div className="hidden sm:block space-y-3">
+            <>
+              {/* Mobile (< 640px): Agenda phẳng */}
+              <div className="sm:hidden space-y-4">
+                {nhomLichTheoNgay.length === 0 ? (
+                  <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-sm text-slate-600">
+                    Chưa có lịch làm việc nào.
+                  </div>
+                ) : (
+                  nhomLichTheoNgay.map(([ngayISO, danhSachTrongNgay]) => (
+                    <div key={ngayISO} className="space-y-2.5">
+                      <div className="flex items-center justify-between text-[13px] font-semibold text-slate-600 px-0.5">
+                        <span>
+                          {formatNgay(ngayISO)}
+                          {ngayISO === homNayISO ? ' · Hôm nay' : ''}
+                        </span>
+                        <span className="tabular-nums">{danhSachTrongNgay.length} việc</span>
+                      </div>
+                      <div className="space-y-3">
+                        {danhSachTrongNgay.map((lich) => renderTheLichMobile(lich))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Desktop */}
+              <div className="hidden sm:block space-y-3">
               {nhomLichTheoNgay.length === 0 ? (
                 <div className="py-16 bg-white rounded-2xl border border-dashed border-slate-200 text-center space-y-2">
                   <p className="text-sm font-semibold text-slate-500">
@@ -2375,6 +2254,7 @@ export function NoiDungLichCongTac({
                 })
               )}
             </div>
+            </>
           )}
         </>
       )}
@@ -2548,6 +2428,91 @@ export function NoiDungLichCongTac({
           </div>
         </div>
       )}
+
+      {/* Bottom Sheet Bộ lọc Mobile */}
+      {laQuanLy && (
+        <Ban_Ve
+          mo={moBoLocMobile}
+          onDong={() => setMoBoLocMobile(false)}
+          tieu_de="Bộ lọc lịch làm việc"
+          kich_thuoc="sm"
+          cuoi={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setChiNhanhLoc('tat_ca');
+                  setNhanSuLoc('tat_ca');
+                  setMoBoLocMobile(false);
+                }}
+                className="h-11 px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 cursor-pointer"
+              >
+                Đặt lại
+              </button>
+              <button
+                type="button"
+                onClick={() => setMoBoLocMobile(false)}
+                className="h-11 px-5 rounded-xl bg-[#107555] text-white text-sm font-bold cursor-pointer"
+              >
+                Áp dụng
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Chi nhánh</label>
+              <select
+                value={chiNhanhLoc}
+                onChange={(e) => setChiNhanhLoc(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              >
+                <option value="tat_ca">Tất cả chi nhánh</option>
+                {dsChiNhanh.map((cn) => (
+                  <option key={cn.id} value={cn.id}>
+                    {cn.ten_chi_nhanh}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nhân viên</label>
+              <select
+                value={nhanSuLoc}
+                onChange={(e) => setNhanSuLoc(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+              >
+                <option value="tat_ca">Tất cả nhân viên Sale</option>
+                {dsNhanSuSale.map((ns) => (
+                  <option key={ns.id} value={ns.id}>
+                    {ns.ho_va_ten}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </Ban_Ve>
+      )}
+
+      {/* FAB Lên lịch làm việc Mobile */}
+      <NutFAB
+        onClick={() => {
+          const ngayMacDinh =
+            cheDoXem === 'tuan'
+              ? ngayTuanHienThi.iso
+              : cheDoXem === 'thang'
+              ? ngayChonTrongThang
+              : homNayISO;
+          setGiaTriMacDinhModal({
+            ngay: ngayMacDinh,
+            gio_bat_dau: '08:30'
+          });
+          setLichDangSua(null);
+          setMoModal(true);
+        }}
+        nhan="Lên lịch làm việc"
+      />
 
     </Bo_Cuc_Trang>
   );

@@ -24,11 +24,14 @@ import {
   Building2,
   ExternalLink,
   Target,
-  X
+  X,
+  SlidersHorizontal
 } from 'lucide-react';
 import useStoreXacThuc from '../../thu_vien/zustand/store_xac_thuc';
 import { coQuyen } from '../../thu_vien/phan_quyen/kiem_tra_quyen';
 import { cn } from '../../thu_vien/utils/cn';
+import { Ban_Ve, ThanhTabTruot, DaiDien } from '../ui';
+import { rutGonTenNhanVienQuyChuan } from '../../thu_vien/utils/format_ten';
 import type { HoSoDuAn } from '../../thu_vien/types/du_an';
 import type { KhachHang, NguoiLienHe } from '../../thu_vien/types/khach_hang';
 import type { LichGapKH } from '../../thu_vien/types/lich_gap_kh';
@@ -118,6 +121,7 @@ export default function NoiDungBaoCaoTuan() {
   const [tabTongHop, setTabTongHop] = useState<'bao_cao' | 'ke_hoach'>('bao_cao');
   const [nhanVienDangXemId, setNhanVienDangXemId] = useState<string>('');
   const [chiNhanhLocId, setChiNhanhLocId] = useState<string>('tat_ca');
+  const [moBoLocMobile, setMoBoLocMobile] = useState(false);
 
   // Dữ liệu nền CRM
   const [dangTai, setDangTai] = useState(true);
@@ -1536,10 +1540,118 @@ export default function NoiDungBaoCaoTuan() {
     </div>
   );
 
+  const soBoLocMobileDangBat = chiNhanhLocId !== 'tat_ca' ? 1 : 0;
+
   return (
-    <div className="space-y-5">
-      {/* Thanh điều khiển gọn: Tuần + Chế độ xem + Bộ lọc */}
-      <div className="rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs flex items-center justify-between gap-2.5 flex-wrap">
+    <div className="space-y-4 sm:space-y-5">
+      {/* MOBILE: 1. Tab trượt (nếu là Quản lý) -> 2. Slide nhân viên (khi xem chi tiết) -> 3. Hàng chọn tuần & Icon Lọc */}
+      <div className="sm:hidden space-y-2.5">
+        {laQuanLy && (
+          <ThanhTabTruot
+            kieu="underline"
+            gia_tri={tabChinh}
+            khi_doi={setTabChinh}
+            muc={[
+              { khoa: 'quan_ly', nhan: 'Tổng hợp' },
+              { khoa: 'ca_nhan', nhan: 'Chi tiết nhân sự' }
+            ]}
+          />
+        )}
+
+        {laQuanLy && tabChinh === 'ca_nhan' && dsNhanSuChonXem.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar -mx-4 px-4 pb-0.5 select-none">
+            {dsNhanSuChonXem.map((item) => {
+              const dangChon = nhanSuMucTieu?.id === item.id;
+              const nsObj = dsNhanSu.find((n) => n.id === item.id);
+              const tenNgan = rutGonTenNhanVienQuyChuan(nsObj?.ho_va_ten || item.tenHienThi);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setNhanVienDangXemId(item.id)}
+                  title={item.tenHienThi}
+                  className={cn(
+                    'w-[74px] shrink-0 snap-start rounded-2xl border p-2 flex flex-col items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer',
+                    dangChon
+                      ? 'bg-emerald-50/90 border-[#107555] ring-1 ring-[#107555]/25'
+                      : 'bg-white border-slate-200/80'
+                  )}
+                >
+                  <DaiDien
+                    ten={nsObj?.ho_va_ten || item.tenHienThi}
+                    anh={nsObj?.url_anh_dai_dien}
+                    kich_thuoc="md"
+                    className={cn(
+                      'size-11 text-sm shrink-0',
+                      dangChon ? 'ring-2 ring-[#107555] ring-offset-1' : 'ring-0'
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      'text-xs truncate w-full text-center leading-tight',
+                      dangChon ? 'font-bold text-[#107555]' : 'font-semibold text-slate-700'
+                    )}
+                  >
+                    {tenNgan}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setTuanChon((t) => dichChuyenTuanISO(t, -1))}
+              aria-label="Tuần trước"
+              className="size-10 rounded-xl border border-slate-200 bg-white text-slate-700 inline-flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setTuanChon(layTuanHienTaiISO())}
+              className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-[13px] font-bold text-slate-900 truncate cursor-pointer active:scale-95 transition"
+            >
+              {infoTuan.nhanTieuDe} · {infoTuan.khoangNgayNhan}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTuanChon((t) => dichChuyenTuanISO(t, 1))}
+              aria-label="Tuần sau"
+              className="size-10 rounded-xl border border-slate-200 bg-white text-slate-700 inline-flex items-center justify-center active:scale-95 transition cursor-pointer shrink-0"
+            >
+              <ChevronRight className="size-4" />
+            </button>
+          </div>
+
+          {laQuanLy && (
+            <button
+              type="button"
+              onClick={() => setMoBoLocMobile(true)}
+              aria-label="Bộ lọc và xuất báo cáo"
+              className={cn(
+                'relative size-11 rounded-xl border flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0',
+                soBoLocMobileDangBat > 0
+                  ? 'bg-emerald-50 border-emerald-300 text-[#107555]'
+                  : 'bg-white border-slate-200/90 text-slate-700'
+              )}
+            >
+              <SlidersHorizontal className="size-4.5" />
+              {soBoLocMobileDangBat > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-[#107555] text-white text-xs font-bold flex items-center justify-center">
+                  {soBoLocMobileDangBat}
+                </span>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* DESKTOP: Thanh điều khiển giữ nguyên 100% */}
+      <div className="hidden sm:flex rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs items-center justify-between gap-2.5 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
           <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5">
             <button
@@ -1646,9 +1758,10 @@ export default function NoiDungBaoCaoTuan() {
       )}
 
       {dangTai ? (
-        <div className="py-20 flex items-center justify-center gap-2 text-slate-500 text-xs font-semibold">
-          <Loader2 className="size-5 animate-spin text-blue-600" />
-          <span>Đang tổng hợp dữ liệu...</span>
+        <div className="space-y-3 animate-pulse">
+          <div className="h-14 rounded-2xl bg-white border border-slate-200/80" />
+          <div className="h-28 rounded-2xl bg-white border border-slate-200/80" />
+          <div className="h-28 rounded-2xl bg-white border border-slate-200/80" />
         </div>
       ) : tabChinh === 'quan_ly' && laQuanLy ? (
         /* ================================================================= */
@@ -1703,6 +1816,160 @@ export default function NoiDungBaoCaoTuan() {
 
           return (
             <div className="space-y-4">
+              {/* MOBILE (< 768px): Giao diện Tổng hợp Chi nhánh dạng Thẻ phẳng */}
+              <div className="md:hidden space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <ThanhTabTruot
+                    kieu="pill"
+                    gia_tri={tabTongHop}
+                    khi_doi={setTabTongHop}
+                    className="flex-1"
+                    muc={[
+                      { khoa: 'bao_cao', nhan: `Báo cáo (${tongKQ.soBaoCaoDuyet}/${danhSachBaoCaoTeam.length})` },
+                      { khoa: 'ke_hoach', nhan: `Kế hoạch (${tongKQ.soKeHoachDuyet}/${danhSachBaoCaoTeam.length})` }
+                    ]}
+                  />
+                </div>
+
+                {tabTongHop === 'bao_cao' ? (
+                  <div className="space-y-3">
+                    {tpKinhDoanh && (() => {
+                      const bcTP = dsBaoCaoTuan.find((b) => b.nhan_vien_id === tpKinhDoanh.id);
+                      const stTP = NHAN_TRANG_THAI[bcTP?.trang_thai || 'nhap'];
+                      const lichTPNay = dsLichGap.filter(
+                        (l) =>
+                          !l.da_xoa &&
+                          l.ngay >= infoTuan.ngayBatDau &&
+                          l.ngay <= infoTuan.ngayKetThuc &&
+                          (l.nguoi_phu_trach_id === tpKinhDoanh.id || l.nguoi_tao_id === tpKinhDoanh.id)
+                      );
+                      const lichTPXong = lichTPNay.filter((l) => l.trang_thai === 'da_hoan_thanh').length;
+                      return (
+                        <div
+                          onClick={() => {
+                            setNhanVienDangXemId(tpKinhDoanh.id);
+                            setTabChinh('ca_nhan');
+                          }}
+                          className="bg-amber-50/50 rounded-2xl border border-amber-200/80 p-4 space-y-2 active:scale-[0.99] transition cursor-pointer"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[15px] font-bold text-slate-900 truncate">{tpKinhDoanh.ho_va_ten}</div>
+                              <div className="text-[13px] text-amber-800 font-medium">
+                                Trưởng phòng KD · {lichTPXong}/{lichTPNay.length} lịch
+                              </div>
+                            </div>
+                            <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0', stTP.cls)}>
+                              {stTP.label}
+                            </span>
+                          </div>
+                          {bcTP?.trang_thai === 'da_duyet' && bcTP?.danh_gia_tuan_qua && (
+                            <div className="text-sm text-slate-700 line-clamp-2">{bcTP.danh_gia_tuan_qua}</div>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {danhSachBaoCaoTeam.map(({ nv, baoCao, daGui, lichTuanNay }) => {
+                      const st = NHAN_TRANG_THAI[baoCao.trang_thai];
+                      const k = baoCao.kpi_tuan_qua;
+                      const kmTT = Number(k?.khach_moi_thuc_te ?? baoCao.thuc_hien_tiep_can_tuan_nay ?? 0);
+                      const bgTT = Number(k?.bao_gia_thuc_te ?? baoCao.tinh_trang_tuan_nay?.bao_gia ?? 0);
+                      const daTT = Number(k?.du_an_lam_viec_thuc_te ?? baoCao.tinh_trang_tuan_nay?.dang_tiep_can ?? 0);
+                      const hdTT = Number(k?.hop_dong_thuc_te ?? baoCao.tinh_trang_tuan_nay?.hop_dong ?? 0);
+                      const dsTT = Number(k?.doanh_so_thuc_te ?? baoCao.dt_tuan_ky_ket ?? 0);
+                      const lichXong = lichTuanNay.filter((l) => l.trang_thai === 'da_hoan_thanh').length;
+
+                      return (
+                        <div
+                          key={nv.id}
+                          onClick={() => {
+                            setNhanVienDangXemId(nv.id);
+                            setTabChinh('ca_nhan');
+                          }}
+                          className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5 active:scale-[0.99] transition cursor-pointer"
+                        >
+                          {/* Dòng 1: Tên + Badge trạng thái */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="text-[15px] font-bold text-slate-900 truncate">{nv.ho_va_ten}</div>
+                            <span
+                              className={cn(
+                                'px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0',
+                                daGui ? st.cls : 'bg-slate-100 text-slate-600 border-slate-200'
+                              )}
+                            >
+                              {daGui ? st.label : 'Chưa lập'}
+                            </span>
+                          </div>
+
+                          {/* Dòng 2: Tóm tắt KPI 1 dòng */}
+                          <div className="text-[13px] text-slate-600 tabular-nums truncate">
+                            KH: {kmTT} · BG: {bgTT} · DA: {daTT} · HĐ: {hdTT}
+                            {lichTuanNay.length > 0 ? ` · Lịch: ${lichXong}/${lichTuanNay.length}` : ''}
+                          </div>
+
+                          {/* Dòng 3: Doanh số + Chi tiết */}
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                            <span className="text-[13px] font-bold text-slate-900 tabular-nums">
+                              {dsTT > 0 ? `${fmtSo(dsTT)} đ` : '—'}
+                            </span>
+                            <span className="text-[13px] font-semibold text-[#107555]">
+                              Xem chi tiết →
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {danhSachBaoCaoTeam.map(({ nv, baoCao, dsDATiemNang, lichToi }) => {
+                      const stKH = baoCao.trang_thai_ke_hoach || 'nhap';
+                      const st = NHAN_TRANG_THAI[stKH];
+                      const ck = baoCao.cam_ket_tuan_toi;
+                      const ckKM = Number(ck?.khach_moi?.target ?? 0);
+                      const ckBG = Number(ck?.bao_gia?.target ?? 0);
+                      const ckDA = Number(ck?.du_an_lam_viec?.target ?? 0);
+                      const ckHD = Number(ck?.hop_dong?.target ?? 0);
+                      const ckDS = Number(ck?.doanh_so?.target ?? 0);
+
+                      return (
+                        <div
+                          key={nv.id}
+                          onClick={() => {
+                            setNhanVienDangXemId(nv.id);
+                            setTabChinh('ca_nhan');
+                          }}
+                          className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-2.5 active:scale-[0.99] transition cursor-pointer"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="text-[15px] font-bold text-slate-900 truncate">{nv.ho_va_ten}</div>
+                            <span className={cn('px-2.5 py-0.5 rounded-full text-xs font-semibold border shrink-0', st.cls)}>
+                              {st.label}
+                            </span>
+                          </div>
+
+                          <div className="text-[13px] text-slate-600 tabular-nums truncate">
+                            KH: {ckKM} · BG: {ckBG} · DA: {ckDA} · HĐ: {ckHD} · Lịch: {lichToi.length} · DA TN: {dsDATiemNang.length}
+                          </div>
+
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                            <span className="text-[13px] font-bold text-slate-900 tabular-nums">
+                              {ckDS > 0 ? `Mục tiêu: ${fmtSo(ckDS)} đ` : '—'}
+                            </span>
+                            <span className="text-[13px] font-semibold text-[#107555]">
+                              Xem chi tiết →
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* DESKTOP (>= 768px): Giữ nguyên hoàn toàn Header & Bảng */}
+              <div className="hidden md:block space-y-4">
               {/* Header Tổng hợp Chi nhánh + Sub-tabs Báo cáo / Kế hoạch */}
               <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3 flex-wrap">
@@ -2445,6 +2712,7 @@ export default function NoiDungBaoCaoTuan() {
           </div>
                 </div>
               )}
+              </div>
             </div>
           );
         })()
@@ -3052,6 +3320,91 @@ export default function NoiDungBaoCaoTuan() {
           dsSanPham={dsSanPham}
           danhSachBaoCaoTeam={danhSachBaoCaoTeam}
         />
+      )}
+      {/* Bottom Sheet Bộ lọc & Xuất báo cáo Mobile */}
+      {laQuanLy && (
+        <Ban_Ve
+          mo={moBoLocMobile}
+          onDong={() => setMoBoLocMobile(false)}
+          tieu_de="Bộ lọc & Xuất báo cáo"
+          kich_thuoc="sm"
+          cuoi={
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setChiNhanhLocId('tat_ca');
+                  setMoBoLocMobile(false);
+                }}
+                className="h-11 px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 cursor-pointer"
+              >
+                Đặt lại
+              </button>
+              <button
+                type="button"
+                onClick={() => setMoBoLocMobile(false)}
+                className="h-11 px-5 rounded-xl bg-[#107555] text-white text-sm font-bold cursor-pointer"
+              >
+                Áp dụng
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            {dsChiNhanh.length > 0 && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">Chi nhánh</label>
+                <select
+                  value={chiNhanhLocId}
+                  onChange={(e) => setChiNhanhLocId(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                >
+                  <option value="tat_ca">Tất cả chi nhánh</option>
+                  {dsChiNhanh.map((cnItem) => (
+                    <option key={cnItem.id} value={cnItem.id}>
+                      {cnItem.ten_chi_nhanh}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {tabChinh === 'quan_ly' && (
+              <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                <div className="text-xs font-semibold text-slate-700">Xuất dữ liệu</div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoBoLocMobile(false);
+                      void xuLyXuatExcelToanBoSale();
+                    }}
+                    className="h-11 px-3 rounded-xl border border-emerald-200 bg-emerald-50 text-[#107555] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FileSpreadsheet className="size-4" />
+                    <span>Xuất Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMoBoLocMobile(false);
+                      setModalSlide({
+                        mo: true,
+                        baoCao: baoCaoTongChiNhanh,
+                        lichTuanToi: lichTuanToiToanTeam,
+                        tieuDePhu: `Tổng hợp ${danhSachBaoCaoTeam.length} Chuyên viên Kinh doanh`
+                      });
+                    }}
+                    className="h-11 px-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Printer className="size-4" />
+                    <span>Slide &amp; PDF</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </Ban_Ve>
       )}
     </div>
   );
