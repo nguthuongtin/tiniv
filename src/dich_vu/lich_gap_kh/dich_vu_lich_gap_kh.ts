@@ -8,6 +8,7 @@ import {
   setDoc,
   query,
   where,
+  orderBy,
   limit,
   onSnapshot,
   type DocumentData
@@ -31,7 +32,7 @@ const LOAI_BAN_GHI_LICH = 'lich_gap_kh' as const;
 const _idDaXoaTrongPhien = new Set<string>();
 const layDanhSachIdDaXoa = (): Set<string> => _idDaXoaTrongPhien;
 const ghiNhanIdDaXoa = (id: string) => { if (id) _idDaXoaTrongPhien.add(id); };
-const GIOI_HAN_MAC_DINH = 500;
+const GIOI_HAN_MAC_DINH = 400;
 
 export interface DieuKienLocLichGap {
   tuKhoa?: string | null;
@@ -120,7 +121,12 @@ export const danhSachLichGapKH = async (
   // 1. Luôn đọc từ collection chính 'lich_gap_kh'
   try {
     const tuNgayMacDinh = dieuKien?.tu_ngay || formatNgayLocal(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
-    const q = query(thamChieuCollection(TEN_COLLECTION), where('ngay', '>=', tuNgayMacDinh), limit(GIOI_HAN_MAC_DINH));
+    const q = query(
+      thamChieuCollection(TEN_COLLECTION),
+      where('ngay', '>=', tuNgayMacDinh),
+      orderBy('ngay', 'desc'),
+      limit(GIOI_HAN_MAC_DINH)
+    );
     const snap = await getDocs(q);
     snap.docs.forEach((d) => {
       const lich = chuyenDoiDocThanhLichGap(d.id, d.data());
@@ -248,7 +254,12 @@ export const langNgheLichGapKH = (
   let unsubFirestore = () => {};
   try {
     const tuNgayMacDinh = formatNgayLocal(new Date(Date.now() - 60 * 24 * 60 * 60 * 1000));
-    const q = query(thamChieuCollection(TEN_COLLECTION), where('ngay', '>=', tuNgayMacDinh), limit(GIOI_HAN_MAC_DINH));
+    const q = query(
+      thamChieuCollection(TEN_COLLECTION),
+      where('ngay', '>=', tuNgayMacDinh),
+      orderBy('ngay', 'desc'),
+      limit(GIOI_HAN_MAC_DINH)
+    );
     unsubFirestore = onSnapshot(
       q,
       (snap) => {

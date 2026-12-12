@@ -448,16 +448,14 @@ export function NoiDungLichCongTac({
 
   const taiDanhMuc = useCallback(async () => {
     try {
-      const [khs, nlhs, nss, cns, das, ycs] = await Promise.all([
+      const [khs, nlhs, nss, cns, das] = await Promise.all([
         danhSachKhachHang(),
         danhSachNguoiLienHe(),
         danhSachNhanSu(),
         danhSachChiNhanh(),
-        danhSachHoSoDuAn(),
-        danhSachYeuCauPhoiHop()
+        danhSachHoSoDuAn()
       ]);
       setDsHoSoDuAn(Array.isArray(das) ? das : (das as any)?.mang || []);
-      setDanhSachYeuCau(Array.isArray(ycs) ? ycs : []);
       setDsKhachHang(Array.isArray(khs) ? khs : (khs as any)?.mang || []);
       setDsNguoiLienHe(Array.isArray(nlhs) ? nlhs : (nlhs as any)?.mang || []);
       const mangNS = Array.isArray(nss) ? nss : (nss as any)?.mang || [];

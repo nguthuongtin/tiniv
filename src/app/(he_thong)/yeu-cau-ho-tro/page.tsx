@@ -6,7 +6,6 @@ import { Bo_Cuc_Trang } from '../../../thanh_phan/ui';
 import HopYeuCauPhoiHop from '../../../thanh_phan/ke_hoach/hop_yeu_cau_phoi_hop';
 import ModalTaoYeuCauPhoiHop from '../../../thanh_phan/ke_hoach/modal_tao_yeu_cau_phoi_hop';
 import {
-  danhSachYeuCauPhoiHop,
   langNgheYeuCauPhoiHop,
   type YeuCauPhoiHop
 } from '../../../dich_vu/yeu_cau_phoi_hop/dich_vu_yeu_cau_phoi_hop';
@@ -28,12 +27,8 @@ export default function TrangYeuCauHoTro() {
     let daHuy = false;
     const taiDuLieu = async () => {
       try {
-        const [dsYC, dsDA] = await Promise.all([
-          danhSachYeuCauPhoiHop(),
-          danhSachHoSoDuAn()
-        ]);
+        const dsDA = await danhSachHoSoDuAn();
         if (!daHuy) {
-          setDanhSachYeuCau(dsYC);
           const mangDA = Array.isArray(dsDA) ? dsDA : (dsDA as any)?.mang || [];
           setDanhSachDuAn(mangDA);
           setDangTai(false);
@@ -46,7 +41,10 @@ export default function TrangYeuCauHoTro() {
     void taiDuLieu();
 
     const unsub = langNgheYeuCauPhoiHop((ds) => {
-      if (!daHuy) setDanhSachYeuCau(ds);
+      if (!daHuy) {
+        setDanhSachYeuCau(ds);
+        setDangTai(false);
+      }
     });
 
     return () => {

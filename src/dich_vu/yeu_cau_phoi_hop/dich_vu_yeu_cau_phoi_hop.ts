@@ -329,89 +329,128 @@ const hopNhatDanhSach = (remote: YeuCauPhoiHop[], local: YeuCauPhoiHop[]): YeuCa
   return ketQua.sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime());
 };
 
+const _ycSubscribers = new Set<(ds: YeuCauPhoiHop[]) => void>();
+let _ycUnsubFirestore: (() => void) | null = null;
+let _ycWindowListenerAttached = false;
+let _ycLatestData: YeuCauPhoiHop[] | null = null;
+
+function phatDuLieuChoSubscribers(ds: YeuCauPhoiHop[]) {
+  _ycLatestData = ds;
+  _ycSubscribers.forEach((cb) => {
+    try {
+      cb(ds);
+    } catch {
+      /* ignore */
+    }
+  });
+}
+
+function handleYeuCauCustomEvent(ev: Event) {
+  const custom = ev as CustomEvent<YeuCauPhoiHop | undefined>;
+  const updated = custom.detail;
+  const dsDaXoa = layDanhSachYCDaXoa();
+  const current = docCacheLocal();
+  let next: YeuCauPhoiHop[];
+  if (updated && updated.id) {
+    if (updated.trang_thai_du_lieu === 'da_xoa' || dsDaXoa.has(updated.id)) {
+      next = current.filter((x) => x.id !== updated.id);
+    } else {
+      next = current.some((x) => x.id === updated.id)
+        ? current.map((x) => (x.id === updated.id ? updated : x))
+        : [updated, ...current];
+    }
+  } else {
+    next = current;
+  }
+  const valid = next
+    .filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(x.id))
+    .sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime());
+  ghiCacheLocal(valid);
+  phatDuLieuChoSubscribers(valid);
+}
+
 /**
- * Lắng nghe thay đổi dữ liệu thời gian thực từ Firestore Client
+ * Lắng nghe thay đổi dữ liệu thời gian thực từ Firestore Client (Singleton dùng chung, tránh mở trùng onSnapshot)
  */
 export const langNgheYeuCauPhoiHop = (
   callback: (ds: YeuCauPhoiHop[]) => void
 ): (() => void) => {
-  const dsDaXoaInit = layDanhSachYCDaXoa();
-  // 1. Gửi cache ngay lập tức để render tức thì (0ms)
-  const cached = docCacheLocal().filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoaInit.has(x.id));
-  if (cached.length > 0) {
-    callback(cached.sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime()));
+  _ycSubscribers.add(callback);
+
+  // 1. Gửi dữ liệu mới nhất / cache ngay lập tức để render tức thì (0ms)
+  if (_ycLatestData && _ycLatestData.length > 0) {
+    callback(_ycLatestData);
+  } else {
+    const dsDaXoaInit = layDanhSachYCDaXoa();
+    const cached = docCacheLocal().filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoaInit.has(x.id));
+    if (cached.length > 0) {
+      const sorted = cached.sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime());
+      _ycLatestData = sorted;
+      callback(sorted);
+    }
   }
 
-  // 2. Lắng nghe real-time qua onSnapshot trực tiếp từ Firestore Client
-  let unsubscribeFirestore = () => {};
-  try {
-    const colRef = query(
-      thamChieuCollection(TEN_COLLECTION),
-      orderBy('ngay_cap_nhat', 'desc'),
-      limit(200)
-    );
-    unsubscribeFirestore = onSnapshot(
-      colRef,
-      (snapshot) => {
-        const dsDaXoa = layDanhSachYCDaXoa();
-        const tuRemote: YeuCauPhoiHop[] = [];
-        snapshot.forEach((d) => {
-          const docData = d.data() as any;
-          if (docData && docData.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(d.id)) {
-            tuRemote.push({ id: d.id, ...docData });
-          }
-        });
+  // 2. Chỉ mở duy nhất 1 onSnapshot trên Firestore cho toàn bộ subscribers
+  if (!_ycUnsubFirestore) {
+    try {
+      const colRef = query(
+        thamChieuCollection(TEN_COLLECTION),
+        orderBy('ngay_cap_nhat', 'desc'),
+        limit(120)
+      );
+      _ycUnsubFirestore = onSnapshot(
+        colRef,
+        (snapshot) => {
+          const dsDaXoa = layDanhSachYCDaXoa();
+          const tuRemote: YeuCauPhoiHop[] = [];
+          snapshot.forEach((d) => {
+            const docData = d.data() as any;
+            if (docData && docData.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(d.id)) {
+              tuRemote.push({ id: d.id, ...docData });
+            }
+          });
 
-        const local = docCacheLocal().filter((x) => !dsDaXoa.has(x.id));
-        const hopNhat = hopNhatDanhSach(tuRemote, local).filter((x) => !dsDaXoa.has(x.id));
-        ghiCacheLocal(hopNhat);
-        callback(hopNhat);
-      },
-      (error) => {
-        console.warn('[langNgheYeuCauPhoiHop] Lỗi onSnapshot Firestore, sử dụng cache cục bộ:', error);
-        const dsDaXoa = layDanhSachYCDaXoa();
-        const fallback = docCacheLocal().filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(x.id));
-        callback(fallback.sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime()));
-      }
-    );
-  } catch (err) {
-    console.warn('[langNgheYeuCauPhoiHop] Không thể tạo onSnapshot:', err);
-    const dsDaXoa = layDanhSachYCDaXoa();
-    const fallback = docCacheLocal().filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(x.id));
-    callback(fallback.sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime()));
+          const local = docCacheLocal().filter((x) => !dsDaXoa.has(x.id));
+          const hopNhat = hopNhatDanhSach(tuRemote, local).filter((x) => !dsDaXoa.has(x.id));
+          ghiCacheLocal(hopNhat);
+          phatDuLieuChoSubscribers(hopNhat);
+        },
+        (error) => {
+          console.warn('[langNgheYeuCauPhoiHop] Lỗi onSnapshot Firestore, sử dụng cache cục bộ:', error);
+          const dsDaXoa = layDanhSachYCDaXoa();
+          const fallback = docCacheLocal()
+            .filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(x.id))
+            .sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime());
+          phatDuLieuChoSubscribers(fallback);
+        }
+      );
+    } catch (err) {
+      console.warn('[langNgheYeuCauPhoiHop] Không thể tạo onSnapshot:', err);
+      const dsDaXoa = layDanhSachYCDaXoa();
+      const fallback = docCacheLocal()
+        .filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(x.id))
+        .sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime());
+      phatDuLieuChoSubscribers(fallback);
+    }
   }
 
   // 3. Lắng nghe event cục bộ cùng tab
-  const handleCustomEvent = (ev: Event) => {
-    const custom = ev as CustomEvent<YeuCauPhoiHop | undefined>;
-    const updated = custom.detail;
-    const dsDaXoa = layDanhSachYCDaXoa();
-    const current = docCacheLocal();
-    let next: YeuCauPhoiHop[];
-    if (updated && updated.id) {
-      if (updated.trang_thai_du_lieu === 'da_xoa' || dsDaXoa.has(updated.id)) {
-        next = current.filter((x) => x.id !== updated.id);
-      } else {
-        next = current.some((x) => x.id === updated.id)
-          ? current.map((x) => (x.id === updated.id ? updated : x))
-          : [updated, ...current];
-      }
-    } else {
-      next = current;
-    }
-    const valid = next.filter((x) => x.trang_thai_du_lieu !== 'da_xoa' && !dsDaXoa.has(x.id));
-    ghiCacheLocal(valid);
-    callback(valid.sort((a, b) => new Date(b.ngay_tao || 0).getTime() - new Date(a.ngay_tao || 0).getTime()));
-  };
-
-  if (typeof window !== 'undefined') {
-    window.addEventListener('ebms_cap_nhat_yeu_cau_phoi_hop', handleCustomEvent);
+  if (typeof window !== 'undefined' && !_ycWindowListenerAttached) {
+    window.addEventListener('ebms_cap_nhat_yeu_cau_phoi_hop', handleYeuCauCustomEvent);
+    _ycWindowListenerAttached = true;
   }
 
   return () => {
-    unsubscribeFirestore();
-    if (typeof window !== 'undefined') {
-      window.removeEventListener('ebms_cap_nhat_yeu_cau_phoi_hop', handleCustomEvent);
+    _ycSubscribers.delete(callback);
+    if (_ycSubscribers.size === 0) {
+      if (_ycUnsubFirestore) {
+        _ycUnsubFirestore();
+        _ycUnsubFirestore = null;
+      }
+      if (typeof window !== 'undefined' && _ycWindowListenerAttached) {
+        window.removeEventListener('ebms_cap_nhat_yeu_cau_phoi_hop', handleYeuCauCustomEvent);
+        _ycWindowListenerAttached = false;
+      }
     }
   };
 };
@@ -430,7 +469,7 @@ export const danhSachYeuCauPhoiHop = async (
     const colRef = query(
       thamChieuCollection(TEN_COLLECTION),
       orderBy('ngay_cap_nhat', 'desc'),
-      limit(300)
+      limit(150)
     );
     const snap = await getDocs(colRef);
     const tuRemote: YeuCauPhoiHop[] = [];
